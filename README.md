@@ -26,8 +26,8 @@ einfach die Dateien ausliefern, z. B. über GitHub Pages.
   Vektor ist hier ausgenommen, weil sich ihr Canvas nicht sauber
   beschneiden lässt).
 - **Kartenvergleich:** „▦ Kartenvergleich“ zeigt zwei Karten
-  synchronisiert übereinander (schmaler Bildschirm) bzw.
-  nebeneinander (breiter Bildschirm), jede mit eigener
+  synchronisiert nebeneinander (links/rechts, auch auf dem iPhone
+  im Hochformat), jede mit eigener
   Kartenauswahl (alle fünf Karten). Schwenken/Zoomen bewegt beide;
   GPS-Position und Track sind auf beiden sichtbar.
 - **Aufzeichnung** mit Start / Pause / Weiter / Beenden;

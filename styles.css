@@ -8,15 +8,16 @@ html, body {
 #map2 { position: fixed; inset: 0; background: #dfe8dd; }
 
 /* ----- Kartenvergleich: zwei synchronisierte Karten -----
-   Schmal (iPhone hoch): übereinander. Breit: nebeneinander. */
-body.compare #map { bottom: 50%; border-bottom: 3px solid #14532d; }
-body.compare #map2 { top: 50%; }
-@media (min-width: 700px) {
-  body.compare #map { bottom: 0; right: 50%; border-bottom: none; border-right: 3px solid #14532d; }
-  body.compare #map2 { top: 0; left: 50%; }
-}
+   Immer nebeneinander (links/rechts), auch auf dem iPhone im Hochformat. */
+body.compare #map { right: 50%; border-right: 3px solid #14532d; }
+body.compare #map2 { left: 50%; }
 #map2 .leaflet-top { margin-top: 8px; }
-body.compare #map2 .leaflet-bottom { margin-bottom: 0; }
+/* Quellenangaben über dem Bedienpanel sichtbar halten */
+body.compare .leaflet-bottom { margin-bottom: 228px; }
+body.compare.fullscreen .leaflet-bottom { margin-bottom: 132px; }
+body.compare .leaflet-control-attribution {
+  max-width: 46vw; white-space: normal; line-height: 1.25;
+}
 
 .compare-bar {
   position: fixed; z-index: 1001;
@@ -36,6 +37,14 @@ body.compare #map2 .leaflet-bottom { margin-bottom: 0; }
 }
 .compare-hint { opacity: .85; font-weight: 500; }
 body.fullscreen .compare-bar { top: calc(8px + env(safe-area-inset-top)); right: 150px; }
+@media (max-width: 699px) {
+  /* Schmal: zwei Auswahlen kompakt nebeneinander, kein Überlauf */
+  .compare-bar { gap: 6px; padding: 6px 8px; flex-wrap: nowrap; }
+  .compare-bar label { flex: 1 1 0; min-width: 0; gap: 4px; font-size: 12px; }
+  .compare-bar select { padding: 6px 4px; text-overflow: ellipsis; }
+  .compare-hint { display: none; }
+  body.fullscreen .compare-bar { right: 8px; top: calc(58px + env(safe-area-inset-top)); }
+}
 
 /* ----- Wischvergleich: Trennbalken ----- */
 #swipe-divider {
