@@ -21,9 +21,13 @@ einfach die Dateien ausliefern, z. B. über GitHub Pages.
   Anzeige der GPS-Genauigkeit. Beim ersten GPS-Fix zentriert die
   Karte einmalig auf die aktuelle Position (Zoom 17). Der runde
   ◎-Knopf oben rechts in jedem Kartenfenster (im Kartenvergleich
-  auf beiden Hälften) aktiviert GPS bzw. springt zur aktuellen
-  Position; seine Farbe zeigt den Zustand (weiß = aus, gelb =
-  sucht, grün = aktiv, rot = Fehler). Zentriert wird auf die Mitte
+  auf beiden Hälften) schaltet GPS ein und wieder aus: Einschalten
+  zentriert auf die Position und schaltet das Folgen an,
+  Ausschalten stoppt die Ortung, blendet Marker und
+  Genauigkeitskreis aus und zeigt „GPS aus“ im Status. Während
+  einer laufenden Aufzeichnung bleibt GPS zum Schutz der Tour an
+  (erst pausieren oder beenden). Seine Farbe zeigt den Zustand
+  (weiß = aus, gelb = sucht, grün = aktiv, rot = Fehler). Zentriert wird auf die Mitte
   des sichtbaren Kartenbereichs zwischen Kopfzeile und Bedienpanel
   (auch im Vollbild und Kartenvergleich), nicht auf die geometrische
   Bildschirmmitte. Zoom-Knöpfe (+/−) gibt es

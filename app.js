@@ -622,12 +622,16 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
     /* ----- GPS-Knopf auf jeder Karte -----
        Runder ◎-Knopf oben rechts in jedem Kartenfenster (Hauptkarte,
        im Wischvergleich einmal, im Kartenvergleich auf beiden Hälften).
-       Tippen aktiviert GPS bzw. springt zur aktuellen Position.
+       Tippen schaltet GPS ein bzw. wieder aus (Toggle): Einschalten
+       zentriert auf die Position und schaltet das Folgen an,
+       Ausschalten stoppt watchPosition und das Folgen. Während einer
+       laufenden Aufzeichnung bleibt GPS zum Schutz der Tour an.
        Farbe zeigt den Zustand: weiß = aus, gelb pulsierend = sucht,
-       grün = GPS aktiv, rot = Fehler/kein Zugriff. */
+       grün = GPS aktiv, rot = Fehler/kein Zugriff. Alle Knöpfe
+       bleiben synchron, weil sie denselben Zustand anzeigen. */
     function updateGpsButtons() {
-      var label = gpsState === 'active' ? 'GPS aktiv – zur aktuellen Position springen'
-        : gpsState === 'waiting' ? 'GPS sucht Position …'
+      var label = gpsState === 'active' ? 'GPS aktiv – tippen zum Ausschalten'
+        : gpsState === 'waiting' ? 'GPS sucht Position – tippen zum Ausschalten'
         : gpsState === 'error' ? 'GPS nicht verfügbar – erneut versuchen'
         : 'GPS aktivieren und zur aktuellen Position springen';
       gpsButtons.forEach(function (btn) {
@@ -637,9 +641,47 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
         btn.title = label;
       });
     }
-    function setGpsState(s) { gpsState = s; updateGpsButtons(); }
+    function setGpsState(s) { gpsState = s; updateGpsButtons(); updateStats(); }
+
+    /* GPS ausschalten: watchPosition stoppen, Folgen aus, Marker und
+       Genauigkeitskreis auf beiden Karten entfernen (keine veraltete
+       Position vortäuschen), Anzeigen zurücksetzen. Die aufgezeichneten
+       Punkte bleiben unberührt; beim Wiedereinschalten zentriert der
+       erste neue Fix wieder auf die Position. */
+    function stopGps() {
+      if (watchId !== null && 'geolocation' in navigator) {
+        navigator.geolocation.clearWatch(watchId);
+      }
+      watchId = null;
+      state.follow = false; updateFollowBtn();
+      state.lastPos = null;
+      firstFixDone = false;
+      if (posMarker) { map.removeLayer(posMarker); posMarker = null; }
+      if (accCircle) { map.removeLayer(accCircle); accCircle = null; }
+      if (typeof compare !== 'undefined' && compare.map2) {
+        if (posMarker2) { compare.map2.removeLayer(posMarker2); posMarker2 = null; }
+        if (accCircle2) { compare.map2.removeLayer(accCircle2); accCircle2 = null; }
+      } else { posMarker2 = null; accCircle2 = null; }
+      el['stat-accuracy'].textContent = '– m';
+      el['stat-ele'].textContent = '– m';
+      el['stat-speed'].textContent = '0 km/h';
+      setGpsState('off');
+      updateStats();
+      showMessage('GPS aus. Zum Einschalten auf den ◎-Knopf tippen.', 4000);
+    }
 
     function locate() {
+      if (gpsState === 'active' || gpsState === 'waiting') {
+        if (state.status === 'recording') {
+          /* Aufzeichnung schützen: GPS bleibt an, sonst entstünde eine
+             Lücke in der Tour. Erst pausieren oder beenden, dann lässt
+             sich GPS ausschalten. */
+          showMessage('GPS bleibt während der Aufzeichnung an, damit keine Punkte fehlen. Erst pausieren oder beenden, dann kannst du GPS ausschalten.', 6000);
+          return;
+        }
+        stopGps();
+        return;
+      }
       state.follow = true; updateFollowBtn();
       if (!ensureWatch()) return;
       if (state.lastPos) centerOnPosition([state.lastPos.lat, state.lastPos.lng], Math.max(map.getZoom(), 16), true);
@@ -684,7 +726,10 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
         : '– km/h';
       el['stat-status'].textContent =
         state.status === 'recording' ? '● Aufzeichnung' :
-        state.status === 'paused' ? '⏸ Pause' : 'Bereit';
+        state.status === 'paused' ? '⏸ Pause' :
+        gpsState === 'off' ? 'GPS aus' :
+        gpsState === 'waiting' ? 'GPS sucht …' :
+        gpsState === 'error' ? 'GPS-Fehler' : 'Bereit';
     }
 
     function updateButtons() {
@@ -759,6 +804,13 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       }
       setGpsState(state.lastPos ? 'active' : 'waiting');
       watchId = navigator.geolocation.watchPosition(onPosition, function (err) {
+        if (watchId === null) return; // GPS wurde inzwischen ausgeschaltet
+        if (err && err.code === 1) {
+          /* Zugriff verweigert: Watch beenden, damit der nächste Tipp
+             auf den ◎-Knopf einen neuen Versuch startet. */
+          navigator.geolocation.clearWatch(watchId);
+          watchId = null;
+        }
         setGpsState('error');
         showMessage(geoErrorText(err));
       }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
@@ -766,6 +818,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
     }
 
     function onPosition(pos) {
+      if (watchId === null) return; // späte Meldung nach GPS-aus ignorieren
       hideMessage();
       if (gpsState !== 'active') setGpsState('active');
       var c = pos.coords;
