@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GPX-Tracker</title>
+<meta name="description" content="GPX-Tracker mit Live-GPS und Hintergrundkarten der Bayerischen Vermessungsverwaltung (LDBV): DOP20, DTK25 und Webkarte Vektor Bayern.">
+<meta name="theme-color" content="#14532d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="GPX-Tracker">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="map" aria-label="Karte"></div>
+
+<header id="topbar">
+  <div class="title">GPX-Tracker</div>
+  <label class="basemap-label" for="basemap">Hintergrundkarte</label>
+  <select id="basemap" aria-label="Hintergrundkarte wählen">
+    <option value="dop20c" selected>DOP20 Farbe (LDBV)</option>
+    <option value="dop20g">DOP20 Grau (LDBV)</option>
+    <option value="dtk25">DTK25 (LDBV)</option>
+    <option value="webvektor">Webkarte Vektor (LDBV)</option>
+    <option value="osm">OpenStreetMap</option>
+  </select>
+</header>
+
+<div id="message" role="status" aria-live="polite" hidden></div>
+
+<section id="panel" aria-label="Aufzeichnung">
+  <div id="stats">
+    <div class="stat"><span class="stat-label">Distanz</span><span class="stat-value" id="stat-distance">0,00 km</span></div>
+    <div class="stat"><span class="stat-label">Dauer</span><span class="stat-value" id="stat-duration">0:00:00</span></div>
+    <div class="stat"><span class="stat-label">Tempo</span><span class="stat-value" id="stat-speed">– km/h</span></div>
+    <div class="stat"><span class="stat-label">Ø Tempo</span><span class="stat-value" id="stat-avg-speed">– km/h</span></div>
+    <div class="stat"><span class="stat-label">Höhe</span><span class="stat-value" id="stat-ele">– m</span></div>
+    <div class="stat"><span class="stat-label">Anstieg</span><span class="stat-value" id="stat-ascent">0 m</span></div>
+    <div class="stat"><span class="stat-label">GPS-Genauigkeit</span><span class="stat-value" id="stat-accuracy">– m</span></div>
+    <div class="stat"><span class="stat-label">Status</span><span class="stat-value" id="stat-status">Bereit</span></div>
+  </div>
+
+  <div id="controls">
+    <button id="btn-start" class="primary" type="button">▶ Aufzeichnung starten</button>
+    <button id="btn-pause" type="button" hidden>⏸ Pause</button>
+    <button id="btn-resume" class="primary" type="button" hidden>▶ Weiter</button>
+    <button id="btn-finish" type="button" hidden>⏹ Beenden</button>
+    <button id="btn-discard" class="danger" type="button" hidden>Verwerfen</button>
+  </div>
+  <div id="secondary-controls">
+    <button id="btn-locate" type="button">◎ Position</button>
+    <button id="btn-follow" type="button" aria-pressed="true">Karte folgt: an</button>
+    <button id="btn-tours" type="button">Gespeicherte Touren</button>
+  </div>
+  <p class="hint">Hinweis: Bei gesperrtem Bildschirm pausiert die Aufzeichnung (Web-App-Grenze). Die App versucht, den Bildschirm während der Aufzeichnung wach zu halten.</p>
+</section>
+
+<section id="tours-panel" aria-label="Gespeicherte Touren" hidden>
+  <div class="tours-head">
+    <h2>Gespeicherte Touren</h2>
+    <button id="btn-close-tours" type="button">Schließen</button>
+  </div>
+  <p id="tours-empty">Noch keine Touren gespeichert. Touren bleiben lokal in diesem Browser.</p>
+  <ul id="tours-list"></ul>
+</section>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

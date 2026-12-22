@@ -1,3 +1,100 @@
-# GPX-Tracker
+# GPX-Tracker (Web-Version)
 
-GPX-Tracker mit Live-GPS und LDBV-Hintergrundkarten.
+Ein GPX-Tracker als statische Website mit [Leaflet](https://leafletjs.com/):
+Live-GPS-Aufzeichnung auf Hintergrundkarten der Bayerischen
+Vermessungsverwaltung (LDBV). Kein Build-Schritt, kein Server-Code –
+einfach die Dateien ausliefern, z. B. über GitHub Pages.
+
+## Funktionen
+
+- **Hintergrundkarten** (oben umschaltbar, Standard: DOP20 Farbe)
+  - DOP20 Farbe – WMS `https://geoservices.bayern.de/od/wms/dop/v1/dop20?`, Layer `by_dop20c`
+  - DOP20 Grau – gleicher Dienst, Layer `by_dop20g`
+  - DTK25 – WMS `https://geoservices.bayern.de/od/wms/dtk/v1/dtk25?`, Layer `by_dtk25`
+  - Webkarte Vektor Bayern – Vector Tiles, Style
+    `https://vtod1.bayernwolke.de/styles/by_style_standard.json`
+    (MapLibre GL in Leaflet eingebettet)
+  - OpenStreetMap als Fallback außerhalb Bayerns
+- **Live-GPS** per `navigator.geolocation.watchPosition`
+  (hohe Genauigkeit), Positionsmarker mit Genauigkeitskreis und
+  Anzeige der GPS-Genauigkeit
+- **Aufzeichnung** mit Start / Pause / Weiter / Beenden;
+  Distanz, Dauer, aktuelles und durchschnittliches Tempo, Höhe und
+  Anstieg. Punkte mit Genauigkeit über 50 m, Stillstand-Jitter und
+  GPS-Sprünge werden herausgefiltert, Pausen trennen die Segmente.
+- **Touren lokal speichern** (IndexedDB im Browser), ansehen,
+  umbenennen, löschen und als **GPX 1.1** exportieren
+  (`trkseg`/`trkpt`, mit Höhe und Zeit, wo vorhanden)
+- **Wiederherstellung:** Eine laufende Aufzeichnung wird lokal
+  zwischengespeichert und nach Neuladen der Seite (pausiert)
+  wiederhergestellt.
+- **PWA:** `manifest.webmanifest` + Service Worker (cached nur die
+  App-Shell, keine Kartenkacheln), Icons für den Home-Bildschirm.
+
+> **Wichtig:** Bei gesperrtem Bildschirm pausiert die Aufzeichnung –
+> das ist eine Grenze von Web-Apps auf dem iPhone. Die App versucht,
+> den Bildschirm während der Aufzeichnung per Wake Lock wach zu
+> halten, wo der Browser das unterstützt.
+
+## Lokal testen
+
+Im Repository-Verzeichnis einen kleinen Webserver starten
+(Geolocation braucht `localhost` oder HTTPS):
+
+```bash
+python3 -m http.server 8000
+# dann http://localhost:8000 im Browser öffnen
+```
+
+Auf dem iPhone im selben WLAN geht das zum Anschauen auch über die
+IP-Adresse des Rechners – GPS funktioniert dort aber nur über HTTPS
+oder `localhost`, deshalb für echte Tests am besten gleich über
+GitHub Pages (HTTPS) gehen.
+
+## Auf GitHub Pages veröffentlichen
+
+Das Repository enthält einen GitHub-Actions-Workflow
+(`.github/workflows/pages.yml`), der bei jedem Push auf `main` die
+PNG-Icons aus `icons/icon.svg` erzeugt und die Seite per GitHub Pages
+veröffentlicht (inklusive Aktivierung von Pages). Die Seite ist dann
+erreichbar unter `https://<dein-name>.github.io/<repository>/`.
+
+Alternativ geht es klassisch über **Settings → Pages → Build and
+deployment → Source: „Deploy from a branch“ → Branch `main`, Ordner
+`/ (root)`**; dann fehlen allerdings die generierten PNG-Icons
+(das SVG-Icon funktioniert trotzdem).
+
+## Auf dem iPhone zum Home-Bildschirm hinzufügen
+
+1. Die GitHub-Pages-Adresse in **Safari** öffnen.
+2. Auf **Teilen** (Quadrat mit Pfeil) tippen.
+3. **„Zum Home-Bildschirm“** wählen und bestätigen.
+
+Der Tracker startet dann im Vollbild wie eine App. Beim ersten Start
+nach der Standortfreigabe fragen lassen und „Genauer Standort“
+aktivieren (Einstellungen → Datenschutz & Sicherheit →
+Ortungsdienste).
+
+## Datenschutz
+
+- Aufgezeichnete Touren und die laufende Aufzeichnung bleiben
+  **lokal im Browser** (IndexedDB/localStorage). Es wird nichts an
+  einen Server hochgeladen; ein GPX-Export entsteht nur, wenn du
+  ihn selbst auslöst.
+- Die Kartenbilder bzw. Vector Tiles lädt der Browser direkt von
+  den Servern der Bayerischen Vermessungsverwaltung (LDBV) bzw.
+  von OpenStreetMap. Dabei sehen diese Server – wie bei jeder
+  Website – deine IP-Adresse und den Kartenausschnitt.
+- Die Bibliotheken Leaflet und MapLibre GL werden von einem CDN
+  (unpkg.com) geladen.
+
+## Lizenz- und Attributionshinweise
+
+- DOP20, DTK25 und Webkarte Vektor Bayern:
+  © Bayerische Vermessungsverwaltung (LDBV),
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de).
+  Die Attribution wird in der Karte sichtbar angezeigt.
+- OpenStreetMap: © OpenStreetMap-Mitwirkende,
+  [ODbL](https://www.openstreetmap.org/copyright).
+- Leaflet (BSD-2-Clause) und MapLibre GL JS (BSD-3-Clause) werden
+  per CDN eingebunden.
