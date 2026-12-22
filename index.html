@@ -20,6 +20,8 @@
 </head>
 <body>
 <div id="map" aria-label="Karte"></div>
+<div id="map2" aria-label="Zweite Karte (Kartenvergleich)" hidden></div>
+<div id="swipe-divider" hidden aria-hidden="true"><div id="swipe-handle">↔</div></div>
 
 <header id="topbar">
   <div class="title">GPX-Tracker</div>
@@ -32,6 +34,48 @@
     <option value="osm">OpenStreetMap</option>
   </select>
 </header>
+
+<div id="swipe-bar" class="compare-bar" hidden>
+  <label>Links
+    <select id="swipe-left" aria-label="Karte links im Wischvergleich">
+      <option value="dop20c" selected>DOP20 Farbe</option>
+      <option value="dop20g">DOP20 Grau</option>
+      <option value="dtk25">DTK25</option>
+      <option value="osm">OpenStreetMap</option>
+    </select>
+  </label>
+  <label>Rechts
+    <select id="swipe-right" aria-label="Karte rechts im Wischvergleich">
+      <option value="dop20c">DOP20 Farbe</option>
+      <option value="dop20g">DOP20 Grau</option>
+      <option value="dtk25" selected>DTK25</option>
+      <option value="osm">OpenStreetMap</option>
+    </select>
+  </label>
+  <span class="compare-hint">Balken ziehen</span>
+</div>
+
+<div id="compare-bar" class="compare-bar" hidden>
+  <label>Karte 1
+    <select id="compare-1" aria-label="Erste Karte im Kartenvergleich">
+      <option value="dop20c" selected>DOP20 Farbe</option>
+      <option value="dop20g">DOP20 Grau</option>
+      <option value="dtk25">DTK25</option>
+      <option value="webvektor">Webkarte Vektor</option>
+      <option value="osm">OpenStreetMap</option>
+    </select>
+  </label>
+  <label>Karte 2
+    <select id="compare-2" aria-label="Zweite Karte im Kartenvergleich">
+      <option value="dop20c">DOP20 Farbe</option>
+      <option value="dop20g">DOP20 Grau</option>
+      <option value="dtk25" selected>DTK25</option>
+      <option value="webvektor">Webkarte Vektor</option>
+      <option value="osm">OpenStreetMap</option>
+    </select>
+  </label>
+  <span class="compare-hint">synchron</span>
+</div>
 
 <div id="message" role="status" aria-live="polite" hidden></div>
 
@@ -60,6 +104,8 @@
     <button id="btn-tours" type="button">Gespeicherte Touren</button>
     <button id="btn-fullscreen" type="button" aria-pressed="false">⛶ Vollbild</button>
     <button id="btn-offline" type="button">⬇ Gebiet offline speichern</button>
+    <button id="btn-swipe" type="button" aria-pressed="false">↔ Wischvergleich</button>
+    <button id="btn-compare" type="button" aria-pressed="false">▦ Kartenvergleich</button>
   </div>
   <p class="hint">Hinweis: Bei gesperrtem Bildschirm pausiert die Aufzeichnung (Web-App-Grenze). Die App versucht, den Bildschirm während der Aufzeichnung wach zu halten.</p>
 </section>

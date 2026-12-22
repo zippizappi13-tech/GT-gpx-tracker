@@ -17,7 +17,19 @@ einfach die Dateien ausliefern, z. B. über GitHub Pages.
   - OpenStreetMap als Fallback außerhalb Bayerns
 - **Live-GPS** per `navigator.geolocation.watchPosition`
   (hohe Genauigkeit), Positionsmarker mit Genauigkeitskreis und
-  Anzeige der GPS-Genauigkeit
+  Anzeige der GPS-Genauigkeit. Beim ersten GPS-Fix zentriert die
+  Karte einmalig auf die aktuelle Position (Zoom 17).
+- **Wischvergleich (Map-Swipe):** „↔ Wischvergleich“ zeigt zwei
+  Rasterkarten (Standard: DOP20 Farbe links, DTK25 rechts) in einer
+  Karte mit ziehbarem senkrechtem Trennbalken; links/rechts oben
+  auswählbar (DOP20 Farbe/Grau, DTK25, OpenStreetMap; die Webkarte
+  Vektor ist hier ausgenommen, weil sich ihr Canvas nicht sauber
+  beschneiden lässt).
+- **Kartenvergleich:** „▦ Kartenvergleich“ zeigt zwei Karten
+  synchronisiert übereinander (schmaler Bildschirm) bzw.
+  nebeneinander (breiter Bildschirm), jede mit eigener
+  Kartenauswahl (alle fünf Karten). Schwenken/Zoomen bewegt beide;
+  GPS-Position und Track sind auf beiden sichtbar.
 - **Aufzeichnung** mit Start / Pause / Weiter / Beenden;
   Distanz, Dauer, aktuelles und durchschnittliches Tempo, Höhe und
   Anstieg. Punkte mit Genauigkeit über 50 m, Stillstand-Jitter und

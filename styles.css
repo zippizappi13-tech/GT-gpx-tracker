@@ -5,6 +5,64 @@ html, body {
   overscroll-behavior: none;
 }
 #map { position: fixed; inset: 0; background: #dfe8dd; }
+#map2 { position: fixed; inset: 0; background: #dfe8dd; }
+
+/* ----- Kartenvergleich: zwei synchronisierte Karten -----
+   Schmal (iPhone hoch): übereinander. Breit: nebeneinander. */
+body.compare #map { bottom: 50%; border-bottom: 3px solid #14532d; }
+body.compare #map2 { top: 50%; }
+@media (min-width: 700px) {
+  body.compare #map { bottom: 0; right: 50%; border-bottom: none; border-right: 3px solid #14532d; }
+  body.compare #map2 { top: 0; left: 50%; }
+}
+#map2 .leaflet-top { margin-top: 8px; }
+body.compare #map2 .leaflet-bottom { margin-bottom: 0; }
+
+.compare-bar {
+  position: fixed; z-index: 1001;
+  top: calc(64px + env(safe-area-inset-top)); left: 8px; right: 8px;
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  background: rgba(20, 83, 45, 0.94); color: #fff;
+  border-radius: 12px; padding: 8px 12px;
+  box-shadow: 0 2px 10px rgba(0,0,0,.35);
+  font-size: 14px; font-weight: 600;
+}
+.compare-bar[hidden] { display: none; }
+.compare-bar label { display: flex; align-items: center; gap: 6px; flex: 1 1 140px; }
+.compare-bar select {
+  flex: 1 1 auto; min-width: 0; min-height: 44px; font-size: 16px;
+  border-radius: 10px; border: 1px solid rgba(255,255,255,.5);
+  padding: 6px 8px; background: #fff; color: #111;
+}
+.compare-hint { opacity: .85; font-weight: 500; }
+body.fullscreen .compare-bar { top: calc(8px + env(safe-area-inset-top)); right: 150px; }
+
+/* ----- Wischvergleich: Trennbalken ----- */
+#swipe-divider {
+  position: fixed; top: 0; bottom: 0; left: 50%; z-index: 950;
+  width: 44px; margin-left: -22px;
+  cursor: ew-resize; touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#swipe-divider::before {
+  content: ''; position: absolute; top: 0; bottom: 0; left: 50%;
+  width: 4px; margin-left: -2px;
+  background: #14532d; box-shadow: 0 0 6px rgba(0,0,0,.55);
+}
+#swipe-handle {
+  position: absolute; top: 42%; left: 50%;
+  transform: translate(-50%, -50%);
+  width: 48px; height: 48px; border-radius: 50%;
+  background: #14532d; color: #fff; border: 3px solid #fff;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 22px; font-weight: 700;
+  box-shadow: 0 2px 10px rgba(0,0,0,.45);
+  pointer-events: none;
+}
+button[aria-pressed="true"]#btn-swipe,
+button[aria-pressed="true"]#btn-compare {
+  background: #14532d; border-color: #14532d; color: #fff;
+}
 
 #topbar {
   position: fixed; top: 0; left: 0; right: 0; z-index: 1000;

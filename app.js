@@ -125,8 +125,22 @@ function dtkTileUrl(z, x, y) {
     '&WIDTH=256&HEIGHT=256&FORMAT=image/png&TRANSPARENT=false';
 }
 
+/* ----- Wischvergleich -----
+   Der Trennbalken sitzt bei ratio (0..1) der Kartenbreite. Die rechte
+   Ebene wird per CSS clip: rect() auf den Bereich rechts des Balkens
+   beschnitten; nw/se sind die Kartenecken in Layer-Koordinaten. */
+function clampRatio(r) {
+  if (typeof r !== 'number' || !isFinite(r)) return 0.5;
+  return Math.min(0.98, Math.max(0.02, r));
+}
+function swipeClipRect(nw, se, ratio) {
+  var x = Math.round(nw.x + clampRatio(ratio) * (se.x - nw.x));
+  return 'rect(' + Math.round(nw.y) + 'px,' + Math.round(se.x) + 'px,' +
+    Math.round(se.y) + 'px,' + x + 'px)';
+}
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { haversineM: haversineM, computeStats: computeStats, shouldAcceptPoint: shouldAcceptPoint, buildGpx: buildGpx, escapeXml: escapeXml, tilesForArea: tilesForArea, dtkTileUrl: dtkTileUrl, tileKey: tileKey, OFFLINE: OFFLINE };
+  module.exports = { haversineM: haversineM, computeStats: computeStats, shouldAcceptPoint: shouldAcceptPoint, buildGpx: buildGpx, escapeXml: escapeXml, tilesForArea: tilesForArea, dtkTileUrl: dtkTileUrl, tileKey: tileKey, OFFLINE: OFFLINE, clampRatio: clampRatio, swipeClipRect: swipeClipRect };
 }
 
 /* ---------- Browser-App ---------- */
@@ -174,35 +188,53 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       }
     });
 
-    var basemaps = {
-      dop20c: wms('https://geoservices.bayern.de/od/wms/dop/v1/dop20?', 'by_dop20c'),
-      dop20g: wms('https://geoservices.bayern.de/od/wms/dop/v1/dop20?', 'by_dop20g'),
-      dtk25: new DtkLayer({
+    /* Fabrik statt fester Instanzen: Wisch- und Kartenvergleich brauchen
+       eigene Ebenen-Instanzen derselben Karte (eine Ebene kann nicht auf
+       zwei Karten bzw. zweimal beschnitten in einer Karte liegen). */
+    function makeBasemap(key) {
+      if (key === 'dop20c') return wms('https://geoservices.bayern.de/od/wms/dop/v1/dop20?', 'by_dop20c');
+      if (key === 'dop20g') return wms('https://geoservices.bayern.de/od/wms/dop/v1/dop20?', 'by_dop20g');
+      if (key === 'dtk25') return new DtkLayer({
         minNativeZoom: OFFLINE.minZoom, maxNativeZoom: OFFLINE.maxZoom,
         maxZoom: 20, attribution: LDBV_ATTR
-      }),
-      osm: L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: OSM_ATTR })
-    };
-    if (typeof L.maplibreGL === 'function') {
-      basemaps.webvektor = L.maplibreGL({
-        style: 'https://vtod1.bayernwolke.de/styles/by_style_standard.json',
-        attribution: LDBV_ATTR,
-        interactive: false
       });
+      if (key === 'webvektor' && typeof L.maplibreGL === 'function') {
+        return L.maplibreGL({
+          style: 'https://vtod1.bayernwolke.de/styles/by_style_standard.json',
+          attribution: LDBV_ATTR,
+          interactive: false
+        });
+      }
+      return null;
     }
+    function makeBasemapOrOsm(key) {
+      return makeBasemap(key) || L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: OSM_ATTR });
+    }
+    var basemaps = { dtk25: null }; // nur für Offline-Redraw, siehe unten
 
     var currentBase = null;
+    var currentBaseKey = 'dop20c';
     var basemapSelect = document.getElementById('basemap');
     function setBasemap(key) {
-      if (!basemaps[key]) {
+      if (!makeBasemap(key) && key !== 'osm') {
         showMessage('Die Webkarte Vektor konnte nicht geladen werden (WebGL/MapLibre nicht verfügbar). Es wird OpenStreetMap gezeigt.', 8000);
         key = 'osm';
       }
-      if (currentBase) map.removeLayer(currentBase);
-      currentBase = basemaps[key];
-      currentBase.addTo(map);
+      currentBaseKey = key;
       basemapSelect.value = key;
       try { localStorage.setItem('gpx-basemap', key); } catch (e) { /* ignorieren */ }
+      if (swipe.active) { // im Wischvergleich steuert die Hauptauswahl die linke Seite
+        if (key !== 'webvektor') {
+          el['swipe-left'].value = key;
+          setSwipeSide('left', key);
+        }
+        return;
+      }
+      if (currentBase) map.removeLayer(currentBase);
+      currentBase = makeBasemapOrOsm(key);
+      if (key === 'dtk25') basemaps.dtk25 = currentBase;
+      currentBase.addTo(map);
+      if (compare.active) el['compare-1'].value = key;
       bringOverlaysToFront();
     }
 
@@ -210,6 +242,9 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
     var viewedGroup = L.layerGroup().addTo(map);  // angesehene gespeicherte Tour
     var segmentLines = [];
     var posMarker = null, accCircle = null;
+    var firstFixDone = false;
+    // Spiegel für die zweite Karte im Kartenvergleich
+    var posMarker2 = null, accCircle2 = null, segmentLines2 = [];
 
     function bringOverlaysToFront() {
       [viewedGroup, trackGroup].forEach(function (g) {
@@ -275,7 +310,9 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
      'btn-close-tours', 'tours-list', 'tours-empty', 'btn-fullscreen',
      'btn-exit-fullscreen', 'btn-offline', 'offline-panel', 'btn-close-offline',
      'offline-info', 'offline-progress-wrap', 'offline-progress', 'offline-progress-text',
-     'btn-offline-download', 'btn-offline-cancel', 'btn-offline-delete'].forEach(function (id) {
+     'btn-offline-download', 'btn-offline-cancel', 'btn-offline-delete',
+     'btn-swipe', 'btn-compare', 'swipe-bar', 'compare-bar', 'swipe-left',
+     'swipe-right', 'compare-1', 'compare-2', 'swipe-divider', 'map2'].forEach(function (id) {
       el[id] = document.getElementById(id);
     });
 
@@ -413,7 +450,25 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       if (typeof c.speed === 'number' && isFinite(c.speed) && c.speed >= 0) {
         el['stat-speed'].textContent = (c.speed * 3.6).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' km/h';
       }
-      if (state.follow) map.panTo(latlng, { animate: true });
+      if (compare.active && compare.map2) {
+        if (!posMarker2) {
+          posMarker2 = L.marker(latlng, {
+            icon: L.divIcon({ className: '', html: '<div style="width:18px;height:18px;border-radius:50%;background:#2563eb;border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.5)"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }),
+            interactive: false
+          }).addTo(compare.map2);
+          accCircle2 = L.circle(latlng, { radius: p.accuracy || 0, color: '#2563eb', weight: 1, fillOpacity: 0.12, interactive: false }).addTo(compare.map2);
+        } else {
+          posMarker2.setLatLng(latlng);
+          accCircle2.setLatLng(latlng);
+          if (p.accuracy) accCircle2.setRadius(p.accuracy);
+        }
+      }
+      if (!firstFixDone) {
+        // Erster GPS-Fix: einmalig auf die aktuelle Position zentrieren
+        // und heranzoomen. Danach springt die Karte nicht mehr ungefragt.
+        firstFixDone = true;
+        map.setView(latlng, 17);
+      } else if (state.follow) map.panTo(latlng, { animate: true });
 
       if (state.status === 'recording') {
         var seg = state.segments[state.segments.length - 1];
@@ -428,8 +483,12 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
           var idx = state.segments.length - 1;
           if (!segmentLines[idx]) {
             segmentLines = drawSegments(trackGroup, state.segments, '#dc2626');
+            if (compare.active && compare.trackGroup2) {
+              segmentLines2 = drawSegments(compare.trackGroup2, state.segments, '#dc2626');
+            }
           } else {
             segmentLines[idx].addLatLng(latlng);
+            if (compare.active && segmentLines2[idx]) segmentLines2[idx].addLatLng(latlng);
           }
           bringOverlaysToFront();
           saveSession();
@@ -623,6 +682,167 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
 
     basemapSelect.addEventListener('change', function () { setBasemap(basemapSelect.value); });
 
+    /* ----- Wischvergleich (Map-Swipe) -----
+       Zwei Rasterkarten in derselben Karte, senkrechter Trennbalken:
+       links die eine, rechts die andere. Die rechte Ebene wird per
+       CSS clip beschnitten. Webkarte Vektor ist hier ausgenommen
+       (MapLibre-Canvas lässt sich so nicht sauber beschneiden). */
+    var swipe = { active: false, left: null, right: null, ratio: 0.5 };
+
+    function updateSwipeClip() {
+      if (!swipe.active || !swipe.right) return;
+      var container = swipe.right.getContainer && swipe.right.getContainer();
+      if (!container) return;
+      var nw = map.containerPointToLayerPoint([0, 0]);
+      var se = map.containerPointToLayerPoint(map.getSize());
+      container.style.clip = swipeClipRect(nw, se, swipe.ratio);
+      el['swipe-divider'].style.left = (swipe.ratio * 100) + '%';
+    }
+
+    function setSwipeSide(side, key) {
+      var old = swipe[side];
+      if (old) map.removeLayer(old);
+      swipe[side] = makeBasemapOrOsm(key);
+      if (key === 'dtk25') basemaps.dtk25 = swipe[side];
+      swipe[side].addTo(map);
+      bringOverlaysToFront();
+      updateSwipeClip();
+    }
+
+    function setSwipe(on) {
+      if (on === swipe.active) return;
+      if (on && compare.active) setCompare(false);
+      swipe.active = on;
+      el['btn-swipe'].setAttribute('aria-pressed', on ? 'true' : 'false');
+      el['swipe-bar'].hidden = !on;
+      el['swipe-divider'].hidden = !on;
+      if (on) {
+        if (currentBase) { map.removeLayer(currentBase); currentBase = null; }
+        setSwipeSide('left', el['swipe-left'].value);
+        setSwipeSide('right', el['swipe-right'].value);
+        showMessage('Wischvergleich: Balken mit dem Finger ziehen. Links und rechts lassen sich oben auswählen.', 6000);
+      } else {
+        ['left', 'right'].forEach(function (side) {
+          if (swipe[side]) {
+            var c = swipe[side].getContainer && swipe[side].getContainer();
+            if (c) c.style.clip = '';
+            map.removeLayer(swipe[side]);
+            swipe[side] = null;
+          }
+        });
+        setBasemap(el['swipe-left'].value);
+      }
+      setTimeout(function () { map.invalidateSize(); updateSwipeClip(); }, 60);
+    }
+
+    el['btn-swipe'].addEventListener('click', function () { setSwipe(!swipe.active); });
+    el['swipe-left'].addEventListener('change', function () {
+      if (swipe.active) setSwipeSide('left', el['swipe-left'].value);
+    });
+    el['swipe-right'].addEventListener('change', function () {
+      if (swipe.active) setSwipeSide('right', el['swipe-right'].value);
+    });
+    map.on('move zoom resize', updateSwipeClip);
+
+    (function initSwipeDrag() {
+      var divider = el['swipe-divider'];
+      var dragging = false;
+      function ratioFromEvent(e) {
+        var rect = map.getContainer().getBoundingClientRect();
+        return clampRatio((e.clientX - rect.left) / rect.width);
+      }
+      divider.addEventListener('pointerdown', function (e) {
+        dragging = true;
+        divider.setPointerCapture(e.pointerId);
+        swipe.ratio = ratioFromEvent(e);
+        updateSwipeClip();
+        e.preventDefault();
+      });
+      divider.addEventListener('pointermove', function (e) {
+        if (!dragging) return;
+        swipe.ratio = ratioFromEvent(e);
+        updateSwipeClip();
+      });
+      ['pointerup', 'pointercancel'].forEach(function (type) {
+        divider.addEventListener(type, function () { dragging = false; });
+      });
+    })();
+
+    /* ----- Kartenvergleich (zwei synchronisierte Karten) -----
+       Zweite Karte unter- bzw. neben der ersten; Schwenken/Zoomen auf
+       einer bewegt die andere mit. Position und Track werden gespiegelt. */
+    var compare = { active: false, map2: null, base2: null, trackGroup2: null, syncing: false };
+
+    function ensureMap2() {
+      if (compare.map2) return;
+      compare.map2 = L.map('map2', { zoomControl: false, maxZoom: 20 })
+        .setView(map.getCenter(), map.getZoom());
+      compare.map2.attributionControl.setPrefix(false);
+      compare.trackGroup2 = L.layerGroup().addTo(compare.map2);
+      function sync(from, to) {
+        from.on('move', function () {
+          if (compare.syncing || !compare.active) return;
+          compare.syncing = true;
+          to.setView(from.getCenter(), from.getZoom(), { animate: false });
+          compare.syncing = false;
+        });
+      }
+      sync(map, compare.map2);
+      sync(compare.map2, map);
+      compare.map2.on('dragstart', function () {
+        if (state.follow) { state.follow = false; updateFollowBtn(); }
+      });
+    }
+
+    function setCompareBase2(key) {
+      if (compare.base2) compare.map2.removeLayer(compare.base2);
+      compare.base2 = makeBasemapOrOsm(key);
+      if (key === 'dtk25') basemaps.dtk25 = compare.base2;
+      compare.base2.addTo(compare.map2);
+      if (compare.trackGroup2) {
+        compare.trackGroup2.eachLayer(function (l) { if (l.bringToFront) l.bringToFront(); });
+      }
+    }
+
+    function setCompare(on) {
+      if (on === compare.active) return;
+      if (on && swipe.active) setSwipe(false);
+      compare.active = on;
+      el['btn-compare'].setAttribute('aria-pressed', on ? 'true' : 'false');
+      el['compare-bar'].hidden = !on;
+      el['map2'].hidden = !on;
+      document.body.classList.toggle('compare', on);
+      if (on) {
+        ensureMap2();
+        el['compare-1'].value = currentBaseKey;
+        setCompareBase2(el['compare-2'].value);
+        segmentLines2 = drawSegments(compare.trackGroup2, state.segments, '#dc2626');
+        if (state.lastPos && !posMarker2) {
+          // Marker wird beim nächsten GPS-Fix angelegt; bis dahin zentrieren
+          compare.map2.setView([state.lastPos.lat, state.lastPos.lng], map.getZoom());
+        }
+        showMessage('Kartenvergleich: Beide Karten bewegen sich synchron. Karten oben auswählen.', 6000);
+      }
+      setTimeout(function () {
+        map.invalidateSize();
+        if (compare.map2) {
+          compare.map2.invalidateSize();
+          if (on) compare.map2.setView(map.getCenter(), map.getZoom(), { animate: false });
+        }
+        updateSwipeClip();
+      }, 60);
+    }
+
+    el['btn-compare'].addEventListener('click', function () { setCompare(!compare.active); });
+    el['compare-1'].addEventListener('change', function () { setBasemap(el['compare-1'].value); });
+    el['compare-2'].addEventListener('change', function () {
+      if (compare.active) setCompareBase2(el['compare-2'].value);
+    });
+    window.addEventListener('resize', function () {
+      if (compare.map2 && compare.active) compare.map2.invalidateSize();
+      updateSwipeClip();
+    });
+
     /* ----- Vollbildmodus -----
        Blendet Kopfzeile und Nebenbedienung aus, sodass die Karte fast den
        ganzen Bildschirm nutzt. Wo der Browser es erlaubt (Desktop/Android),
@@ -639,7 +859,11 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       if (!on && document.fullscreenElement && document.exitFullscreen) {
         document.exitFullscreen().catch(function () { /* ignorieren */ });
       }
-      setTimeout(function () { map.invalidateSize(); }, 60);
+      setTimeout(function () {
+        map.invalidateSize();
+        if (compare.map2 && compare.active) compare.map2.invalidateSize();
+        updateSwipeClip();
+      }, 60);
     }
     el['btn-fullscreen'].addEventListener('click', function () { setFullscreen(true); });
     el['btn-exit-fullscreen'].addEventListener('click', function () { setFullscreen(false); });
