@@ -101,6 +101,21 @@ function kmlCoords(points) {
   }).join(' ');
 }
 
+/* Vorgegebene Kategorien für Zeichnungen (Elmars Beispiele zuerst). */
+var DRAWING_CATEGORIES = ['Fahrwegspur', 'Wirtschaftsweg', 'Hauptwirtschaftsweg',
+  'Löschen', 'Löschwasser', 'Weg', 'Grenze', 'Fläche', 'Punkt', 'Sonstiges'];
+
+/* Beschriftung einer Zeichnung auf der Karte: Kategorie und freier
+   Text, sonst der Name. Alte Zeichnungen ohne Kategorie/Text fallen
+   auf den Namen zurück. */
+function drawingLabelText(drawing) {
+  var parts = [];
+  if (drawing.category) parts.push(String(drawing.category).trim());
+  if (drawing.note) parts.push(String(drawing.note).trim());
+  parts = parts.filter(function (p) { return p; });
+  return parts.length ? parts.join(' · ') : (drawing.name || 'Zeichnung');
+}
+
 function buildKml(drawing) {
   var name = escapeXml(drawing.name || 'Zeichnung');
   var pts = drawing.points || [];
@@ -117,17 +132,30 @@ function buildKml(drawing) {
     geom = '<LineString><tessellate>1</tessellate><coordinates>' +
       kmlCoords(pts) + '</coordinates></LineString>';
   }
-  var desc = drawing.type === 'line'
+  var measure = drawing.type === 'line'
     ? 'Länge: ' + (lineLengthM(pts) / 1000).toFixed(3).replace('.', ',') + ' km'
     : drawing.type === 'polygon'
       ? 'Fläche: ' + (polygonAreaM2(pts) / 10000).toFixed(3).replace('.', ',') + ' ha'
       : 'Punkt';
+  var category = drawing.category ? String(drawing.category).trim() : '';
+  var note = drawing.note ? String(drawing.note).trim() : '';
+  var typeLabel = drawing.type === 'line' ? 'Linie' : drawing.type === 'polygon' ? 'Fläche' : 'Punkt';
+  var descLines = [];
+  if (category) descLines.push('Kategorie: ' + category);
+  if (note) descLines.push(note);
+  descLines.push(measure);
+  var extended = '<ExtendedData>' +
+    '<Data name="Typ"><value>' + escapeXml(typeLabel) + '</value></Data>' +
+    (category ? '<Data name="Kategorie"><value>' + escapeXml(category) + '</value></Data>' : '') +
+    (note ? '<Data name="Text"><value>' + escapeXml(note) + '</value></Data>' : '') +
+    '</ExtendedData>';
   return '<?xml version="1.0" encoding="UTF-8"?>\n' +
     '<kml xmlns="http://www.opengis.net/kml/2.2">\n<Document>\n' +
     '<name>' + name + '</name>\n' +
     '<Style id="zeichnung"><LineStyle><color>ff2626dc</color><width>4</width></LineStyle>' +
     '<PolyStyle><color>552626dc</color></PolyStyle></Style>\n' +
-    '<Placemark><name>' + name + '</name><description>' + escapeXml(desc) + '</description>' +
+    '<Placemark><name>' + name + '</name><description>' + escapeXml(descLines.join('\n')) + '</description>' +
+    extended +
     '<styleUrl>#zeichnung</styleUrl>' + geom + '</Placemark>\n' +
     '</Document>\n</kml>\n';
 }
@@ -289,7 +317,7 @@ function swipeClipRect(nw, se, ratio) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { haversineM: haversineM, computeStats: computeStats, shouldAcceptPoint: shouldAcceptPoint, buildGpx: buildGpx, escapeXml: escapeXml, tilesForArea: tilesForArea, dtkTileUrl: dtkTileUrl, tileKey: tileKey, offlineAreaBounds: offlineAreaBounds, OFFLINE: OFFLINE, clampRatio: clampRatio, swipeClipRect: swipeClipRect, VECTOR_OFFLINE: VECTOR_OFFLINE, vectorOfflineItems: vectorOfflineItems, vectorKeyForUrl: vectorKeyForUrl, lineLengthM: lineLengthM, polygonAreaM2: polygonAreaM2, buildKml: buildKml, visibleCenterOffsetY: visibleCenterOffsetY };
+  module.exports = { haversineM: haversineM, computeStats: computeStats, shouldAcceptPoint: shouldAcceptPoint, buildGpx: buildGpx, escapeXml: escapeXml, tilesForArea: tilesForArea, dtkTileUrl: dtkTileUrl, tileKey: tileKey, offlineAreaBounds: offlineAreaBounds, OFFLINE: OFFLINE, clampRatio: clampRatio, swipeClipRect: swipeClipRect, VECTOR_OFFLINE: VECTOR_OFFLINE, vectorOfflineItems: vectorOfflineItems, vectorKeyForUrl: vectorKeyForUrl, lineLengthM: lineLengthM, polygonAreaM2: polygonAreaM2, buildKml: buildKml, drawingLabelText: drawingLabelText, DRAWING_CATEGORIES: DRAWING_CATEGORIES, visibleCenterOffsetY: visibleCenterOffsetY };
 }
 
 /* ---------- Browser-App ---------- */
@@ -607,7 +635,11 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
      'swipe-right', 'compare-1', 'compare-2', 'swipe-divider', 'map2',
      'btn-draw', 'draw-bar', 'draw-type', 'btn-draw-undo', 'btn-draw-finish',
      'btn-draw-cancel', 'draw-hint', 'btn-drawings', 'drawings-panel',
-     'btn-close-drawings', 'drawings-list', 'drawings-empty'].forEach(function (id) {
+     'btn-close-drawings', 'drawings-list', 'drawings-empty',
+     'drawings-search', 'drawing-labels-toggle', 'drawing-form-panel',
+     'drawing-form-title', 'drawing-form-meta', 'drawing-form-name',
+     'drawing-form-category', 'drawing-form-note',
+     'btn-drawing-form-save', 'btn-drawing-form-cancel'].forEach(function (id) {
       el[id] = document.getElementById(id);
     });
 
@@ -1740,6 +1772,59 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
     }
 
+    /* Formular für Name, Kategorie und freien Text – beim Fertigstellen
+       einer neuen Zeichnung und nachträglich zum Bearbeiten aus der Liste. */
+    var drawingFormState = null; // { drawing, isNew }
+    var viewedDrawing = null;
+    var drawingLabelsOn = true;
+    try { drawingLabelsOn = localStorage.getItem('gpx-drawing-labels') !== 'off'; } catch (e) { /* egal */ }
+    el['drawing-labels-toggle'].checked = drawingLabelsOn;
+
+    function openDrawingForm(drawing, isNew) {
+      drawingFormState = { drawing: drawing, isNew: isNew };
+      el['drawing-form-title'].textContent = isNew ? 'Zeichnung speichern' : 'Zeichnung bearbeiten';
+      var label = drawing.type === 'line' ? 'Linie' : drawing.type === 'polygon' ? 'Fläche' : 'Punkt';
+      el['drawing-form-meta'].textContent = label + ' · ' + drawMeasureText(drawing.type, drawing.points);
+      el['drawing-form-name'].value = drawing.name || '';
+      el['drawing-form-category'].value = drawing.category || '';
+      el['drawing-form-note'].value = drawing.note || '';
+      el['drawing-form-panel'].hidden = false;
+    }
+    function closeDrawingForm() {
+      el['drawing-form-panel'].hidden = true;
+      drawingFormState = null;
+    }
+    el['btn-drawing-form-cancel'].addEventListener('click', closeDrawingForm);
+    el['btn-drawing-form-save'].addEventListener('click', function () {
+      if (!drawingFormState) return;
+      var drawing = drawingFormState.drawing;
+      var isNew = drawingFormState.isNew;
+      drawing.name = el['drawing-form-name'].value.trim() || drawing.name || 'Zeichnung';
+      drawing.category = el['drawing-form-category'].value;
+      drawing.note = el['drawing-form-note'].value.trim();
+      dbPut('drawings', drawing).then(function () {
+        closeDrawingForm();
+        if (isNew) {
+          setDrawMode(false);
+          showDrawing(drawing);
+          showMessage('Zeichnung „' + drawing.name + '“ gespeichert (' +
+            drawMeasureText(drawing.type, drawing.points) + '). KML-Export startet …', 8000);
+          exportKml(drawing);
+        } else {
+          showMessage('Zeichnung „' + drawing.name + '“ aktualisiert.', 5000);
+          if (viewedDrawing && viewedDrawing.id === drawing.id) showDrawing(drawing, true);
+          renderDrawings();
+        }
+      }).catch(function () {
+        showMessage('Zeichnung konnte nicht gespeichert werden.', 6000);
+      });
+    });
+    el['drawing-labels-toggle'].addEventListener('change', function () {
+      drawingLabelsOn = el['drawing-labels-toggle'].checked;
+      try { localStorage.setItem('gpx-drawing-labels', drawingLabelsOn ? 'on' : 'off'); } catch (e) { /* egal */ }
+      if (viewedDrawing) showDrawing(viewedDrawing, true);
+    });
+
     el['btn-draw-finish'].addEventListener('click', function () {
       var min = draw.type === 'point' ? 1 : draw.type === 'polygon' ? 3 : 2;
       if (draw.points.length < min) {
@@ -1747,27 +1832,19 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
         return;
       }
       var label = draw.type === 'line' ? 'Linie' : draw.type === 'polygon' ? 'Fläche' : 'Punkt';
-      var suggestion = label + ' ' + new Date().toLocaleDateString('de-DE');
-      var name = window.prompt('Name der Zeichnung (' + drawMeasureText(draw.type, draw.points) + '):', suggestion);
-      if (name === null) return;
-      var drawing = {
+      openDrawingForm({
         id: 'd' + Date.now(),
-        name: name.trim() || suggestion,
+        name: label + ' ' + new Date().toLocaleDateString('de-DE'),
+        category: '',
+        note: '',
         type: draw.type,
         points: draw.points.slice(),
         createdAt: new Date().toISOString()
-      };
-      dbPut('drawings', drawing).then(function () {
-        setDrawMode(false);
-        showDrawing(drawing);
-        showMessage('Zeichnung „' + drawing.name + '“ gespeichert (' + drawMeasureText(drawing.type, drawing.points) + '). KML-Export startet …', 8000);
-        exportKml(drawing);
-      }).catch(function () {
-        showMessage('Zeichnung konnte nicht gespeichert werden.', 6000);
-      });
+      }, true);
     });
 
-    function showDrawing(drawing) {
+    function showDrawing(drawing, keepView) {
+      viewedDrawing = drawing;
       viewedDrawingGroup.clearLayers();
       var latlngs = drawing.points.map(function (p) { return [p.lat, p.lng]; });
       var layer;
@@ -1779,6 +1856,18 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
         layer = L.polyline(latlngs, { color: '#dc2626', weight: 4 });
       }
       layer.addTo(viewedDrawingGroup);
+      /* Beschriftung mit Kategorie/Text: Punkt daneben, Linie und
+         Fläche in der Mitte (Leaflet setzt das Tooltip dort). */
+      if (drawingLabelsOn) {
+        layer.bindTooltip(drawingLabelText(drawing), {
+          permanent: true,
+          direction: drawing.type === 'point' ? 'right' : 'center',
+          offset: drawing.type === 'point' ? [14, 0] : [0, 0],
+          className: 'drawing-label',
+          interactive: false
+        });
+      }
+      if (keepView) return;
       if (layer.getBounds) {
         var ins2 = visibleInsets(map);
         map.fitBounds(layer.getBounds().pad(0.2), {
@@ -1791,21 +1880,47 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
     function renderDrawings() {
       return dbAll('drawings').catch(function () { return []; }).then(function (drawings) {
         drawings.sort(function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); });
-        el['drawings-empty'].hidden = drawings.length > 0;
+        var query = (el['drawings-search'].value || '').trim().toLowerCase();
+        var visible = drawings.filter(function (drawing) {
+          if (!query) return true;
+          var hay = [drawing.name, drawing.category, drawing.note,
+            drawing.type === 'line' ? 'Linie' : drawing.type === 'polygon' ? 'Fläche' : 'Punkt']
+            .join(' ').toLowerCase();
+          return hay.indexOf(query) >= 0;
+        });
+        el['drawings-empty'].hidden = visible.length > 0;
+        el['drawings-empty'].textContent = drawings.length && query
+          ? 'Keine Zeichnung passt zur Suche „' + el['drawings-search'].value.trim() + '“.'
+          : 'Noch keine Zeichnungen. Über „✏ Zeichnen“ Linie, Fläche oder Punkt auf der Karte zeichnen und als KML exportieren.';
         el['drawings-list'].innerHTML = '';
-        drawings.forEach(function (drawing) {
+        visible.forEach(function (drawing) {
           var li = document.createElement('li');
           var name = document.createElement('div');
           name.className = 'tour-name';
           name.textContent = drawing.name;
+          li.appendChild(name);
+          if (drawing.category) {
+            var chip = document.createElement('span');
+            chip.className = 'drawing-category';
+            chip.textContent = drawing.category;
+            li.appendChild(chip);
+          }
+          if (drawing.note) {
+            var note = document.createElement('div');
+            note.className = 'drawing-note';
+            note.textContent = drawing.note;
+            li.appendChild(note);
+          }
           var meta = document.createElement('div');
           meta.className = 'tour-meta';
           var label = drawing.type === 'line' ? 'Linie' : drawing.type === 'polygon' ? 'Fläche' : 'Punkt';
           meta.textContent = label + ' · ' + drawMeasureText(drawing.type, drawing.points) + ' · ' +
             new Date(drawing.createdAt).toLocaleString('de-DE');
+          li.appendChild(meta);
           var actions = document.createElement('div');
           actions.className = 'tour-actions';
           [['Ansehen', function () { el['drawings-panel'].hidden = true; showDrawing(drawing); }],
+           ['Bearbeiten', function () { openDrawingForm(drawing, false); }],
            ['KML-Export', function () { exportKml(drawing); }],
            ['Löschen', function () {
              if (!window.confirm('Zeichnung „' + drawing.name + '“ wirklich löschen?')) return;
@@ -1817,13 +1932,12 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
             b.addEventListener('click', pair[1]);
             actions.appendChild(b);
           });
-          li.appendChild(name);
-          li.appendChild(meta);
           li.appendChild(actions);
           el['drawings-list'].appendChild(li);
         });
       });
     }
+    el['drawings-search'].addEventListener('input', renderDrawings);
 
     el['btn-drawings'].addEventListener('click', function () {
       el['drawings-panel'].hidden = false;

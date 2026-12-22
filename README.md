@@ -90,9 +90,15 @@ einfach die Dateien ausliefern, z. B. über GitHub Pages.
   da: einfach oben DTK25 bzw. Webkarte Vektor wählen.
 - **Zeichnen + KML:** Über „✏ Zeichnen“ Linie, Fläche oder Punkt per
   Tipp auf die Karte setzen (mit Vorschau, Länge/Fläche und
-  „Punkt zurück“), benennen, lokal speichern und als **KML-Datei**
-  exportieren/teilen. Gespeicherte Zeichnungen stehen unter
-  „Zeichnungen“ (ansehen, erneut KML exportieren, löschen).
+  „Punkt zurück“), dann im Formular Name, **Kategorie** (z. B.
+  Fahrwegspur, Wirtschaftsweg, Hauptwirtschaftsweg, Löschen,
+  Löschwasser, Weg, Grenze, Fläche, Punkt, Sonstiges) und freien
+  **Text** vergeben, lokal speichern und als **KML-Datei**
+  exportieren/teilen. Kategorie und Text erscheinen als Beschriftung
+  an der Zeichnung auf der Karte (abschaltbar), in der
+  Zeichnungsliste (mit Suche und „Bearbeiten“) und im KML
+  (Placemark-Description plus ExtendedData), sodass sie in GIS und
+  Google Earth ankommen.
 - **PWA:** `manifest.webmanifest` + Service Worker, der die komplette
   App-Shell inklusive der CDN-Bibliotheken (Leaflet, MapLibre GL)
   cached, damit die App auch im Flugmodus neu geladen werden kann;

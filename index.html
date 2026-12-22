@@ -141,8 +141,42 @@
     <h2>Zeichnungen</h2>
     <button id="btn-close-drawings" type="button">Schließen</button>
   </div>
+  <input id="drawings-search" type="search" placeholder="Suchen: Name, Kategorie oder Text" aria-label="Zeichnungen suchen">
+  <label class="offline-frames-label"><input type="checkbox" id="drawing-labels-toggle" checked> Beschriftung auf der Karte anzeigen</label>
   <p id="drawings-empty">Noch keine Zeichnungen. Über „✏ Zeichnen“ Linie, Fläche oder Punkt auf der Karte zeichnen und als KML exportieren.</p>
   <ul id="drawings-list"></ul>
+</section>
+
+<section id="drawing-form-panel" aria-label="Zeichnung benennen" hidden>
+  <div class="tours-head">
+    <h2 id="drawing-form-title">Zeichnung speichern</h2>
+    <button id="btn-drawing-form-cancel" type="button">Abbrechen</button>
+  </div>
+  <p id="drawing-form-meta" class="tour-meta"></p>
+  <label class="drawing-field">Name
+    <input id="drawing-form-name" type="text" autocomplete="off">
+  </label>
+  <label class="drawing-field">Kategorie
+    <select id="drawing-form-category" aria-label="Kategorie wählen">
+      <option value="">Keine Kategorie</option>
+      <option value="Fahrwegspur">Fahrwegspur</option>
+      <option value="Wirtschaftsweg">Wirtschaftsweg</option>
+      <option value="Hauptwirtschaftsweg">Hauptwirtschaftsweg</option>
+      <option value="Löschen">Löschen</option>
+      <option value="Löschwasser">Löschwasser</option>
+      <option value="Weg">Weg</option>
+      <option value="Grenze">Grenze</option>
+      <option value="Fläche">Fläche</option>
+      <option value="Punkt">Punkt</option>
+      <option value="Sonstiges">Sonstiges</option>
+    </select>
+  </label>
+  <label class="drawing-field">Text / Beschreibung
+    <textarea id="drawing-form-note" rows="3" placeholder="z. B. ab hier nur noch Fahrwegspur, im Winter nicht befahrbar"></textarea>
+  </label>
+  <div class="tour-actions">
+    <button id="btn-drawing-form-save" class="primary" type="button">Speichern</button>
+  </div>
 </section>
 
 <section id="offline-panel" aria-label="Offline-Gebiete" hidden>
