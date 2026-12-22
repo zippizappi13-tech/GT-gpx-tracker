@@ -409,7 +409,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
     map.on('resize', scheduleVectorFix);
 
     var currentBase = null;
-    var currentBaseKey = 'dop20c';
+    var currentBaseKey = 'webvektor';
     var basemapSelect = document.getElementById('basemap');
     function setBasemap(key) {
       if (!makeBasemap(key) && key !== 'osm') {
@@ -418,7 +418,6 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       }
       currentBaseKey = key;
       basemapSelect.value = key;
-      try { localStorage.setItem('gpx-basemap', key); } catch (e) { /* ignorieren */ }
       if (swipe.active) { // im Wischvergleich steuert die Hauptauswahl die linke Seite
         if (key !== 'webvektor') {
           el['swipe-left'].value = key;
@@ -1587,10 +1586,9 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
 
 
     /* ----- Start ----- */
-    var savedBase = null;
-    try { savedBase = localStorage.getItem('gpx-basemap'); } catch (e) { /* ignorieren */ }
-    setBasemap(['dop20c', 'dop20g', 'dtk25', 'webvektor', 'osm'].indexOf(savedBase) >= 0
-      ? savedBase : 'dop20c');
+    // Standardansicht bei jedem Start: Webkarte Vektor (Elmars Wunsch),
+    // unabhängig von der zuletzt gewählten Karte.
+    setBasemap('webvektor');
     loadOfflineFrames(); // Gebietsrahmen auch nach Offline-Reload anzeigen
     updateButtons(); updateStats(); updateFollowBtn();
     setInterval(updateStats, 500);

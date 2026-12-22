@@ -7,7 +7,8 @@ einfach die Dateien ausliefern, z. B. über GitHub Pages.
 
 ## Funktionen
 
-- **Hintergrundkarten** (oben umschaltbar, Standard: DOP20 Farbe)
+- **Hintergrundkarten** (oben umschaltbar, Standard beim Start:
+  Webkarte Vektor)
   - DOP20 Farbe – WMS `https://geoservices.bayern.de/od/wms/dop/v1/dop20?`, Layer `by_dop20c`
   - DOP20 Grau – gleicher Dienst, Layer `by_dop20g`
   - DTK25 – WMS `https://geoservices.bayern.de/od/wms/dtk/v1/dtk25?`, Layer `by_dtk25`
