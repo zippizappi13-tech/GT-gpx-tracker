@@ -47,6 +47,13 @@ einfach die Dateien ausliefern, z. B. über GitHub Pages.
   Zeichnen, Zeichnungen) und die vollständige Statistik ausklappen;
   der Zustand wird gemerkt. Die GPS-Zentrierung berücksichtigt die
   jeweilige Panelhöhe (sichtbare Kartenmitte).
+- **Vollbild:** Nur eine schmale, halbtransparente Leiste unten
+  (Distanz, Dauer, Tempo, Status + Aufzeichnungs-Knopf). Nach 4 s
+  ohne Berührung blenden sich alle Bedienelemente aus, die Karte ist
+  dann zu 100 % sichtbar (nur die kleine Quellenangabe bleibt); ein
+  Tipp auf die Karte blendet sie wieder ein. Die GPS-Zentrierung
+  zielt auf die jeweils sichtbare Mitte und wandert beim Ein-/
+  Ausblenden sanft mit.
 - **Aufzeichnung** mit Start / Pause / Weiter / Beenden;
   Distanz, Dauer, aktuelles und durchschnittliches Tempo, Höhe und
   Anstieg. Punkte mit Genauigkeit über 50 m, Stillstand-Jitter und

@@ -432,6 +432,12 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
        in der geometrischen Mitte des Vollbild-Kartenfensters. */
     function visibleInsets(m) {
       var cRect = m.getContainer().getBoundingClientRect();
+      // Vollbild mit ausgeblendeten Bedienelementen: ganze Karte ist
+      // sichtbar, GPS-Punkt gehört in die Bildschirmmitte.
+      if (document.body.classList.contains('fullscreen') &&
+          document.body.classList.contains('fs-ui-hidden')) {
+        return { top: 0, bottom: 0 };
+      }
       var top = 0;
       ['topbar', 'compare-bar', 'swipe-bar', 'draw-bar'].forEach(function (id) {
         var node = document.getElementById(id);
@@ -1216,14 +1222,65 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
 
     /* ----- Vollbildmodus -----
        Blendet Kopfzeile und Nebenbedienung aus, sodass die Karte fast den
-       ganzen Bildschirm nutzt. Wo der Browser es erlaubt (Desktop/Android),
-       wird zusätzlich echtes Vollbild angefordert; auf dem iPhone in Safari
+       ganzen Bildschirm nutzt; unten bleibt nur eine schmale Leiste.
+       Nach 4 s ohne Berührung blenden sich alle Bedienelemente aus
+       (Karte 100 % sichtbar), ein Tipp auf die Karte blendet sie wieder
+       ein – so bleibt auch der Aufzeichnungs-Knopf jederzeit per Tipp
+       erreichbar. Wo der Browser es erlaubt (Desktop/Android), wird
+       zusätzlich echtes Vollbild angefordert; auf dem iPhone in Safari
        gibt es das für Webseiten nicht, dort wirkt nur die kompakte Ansicht
        (als Home-Bildschirm-App läuft der Tracker ohnehin bildschirmfüllend). */
+    var fsUiTimer = null;
+    function scheduleFsUiHide() {
+      if (fsUiTimer) clearTimeout(fsUiTimer);
+      fsUiTimer = setTimeout(function () {
+        if (!document.body.classList.contains('fullscreen')) return;
+        if (!el['draw-bar'].hidden) { scheduleFsUiHide(); return; } // beim Zeichnen sichtbar lassen
+        document.body.classList.add('fs-ui-hidden');
+        // Sichtbare Mitte wandert zur Bildschirmmitte: sanft
+        // nachzentrieren statt springen.
+        if (state.follow && state.lastPos) {
+          centerOnPosition([state.lastPos.lat, state.lastPos.lng], map.getZoom(), true);
+        }
+      }, 4000);
+    }
+    function showFsUi() {
+      if (!document.body.classList.contains('fullscreen')) return;
+      var wasHidden = document.body.classList.contains('fs-ui-hidden');
+      document.body.classList.remove('fs-ui-hidden');
+      if (wasHidden && state.follow && state.lastPos) {
+        centerOnPosition([state.lastPos.lat, state.lastPos.lng], map.getZoom(), true);
+      }
+      scheduleFsUiHide();
+    }
+    // Tipp (kurz, ohne Wischen) auf die Karte blendet die Elemente ein;
+    // Berühren der Bedienelemente setzt nur den Ausblend-Timer zurück,
+    // Schwenken/Zoomen der Karte lässt sie ausgeblendet.
+    var fsTapStart = null;
+    document.addEventListener('pointerdown', function (ev) {
+      if (!document.body.classList.contains('fullscreen')) return;
+      fsTapStart = { x: ev.clientX, y: ev.clientY, t: Date.now(), target: ev.target };
+      if (ev.target.closest && ev.target.closest('#panel, #btn-exit-fullscreen, .compare-bar, .gps-btn, select, button')) {
+        showFsUi();
+      }
+    }, true);
+    document.addEventListener('pointerup', function (ev) {
+      if (!document.body.classList.contains('fullscreen') || !fsTapStart) return;
+      var dx = ev.clientX - fsTapStart.x, dy = ev.clientY - fsTapStart.y;
+      var isTap = Math.sqrt(dx * dx + dy * dy) < 12 && Date.now() - fsTapStart.t < 500;
+      fsTapStart = null;
+      if (isTap) showFsUi();
+    }, true);
+    document.addEventListener('pointermove', function (ev) {
+      if (ev.pointerType === 'mouse') showFsUi();
+    }, true);
     function setFullscreen(on) {
       document.body.classList.toggle('fullscreen', on);
+      document.body.classList.remove('fs-ui-hidden');
+      if (fsUiTimer) clearTimeout(fsUiTimer);
       el['btn-exit-fullscreen'].hidden = !on;
       el['btn-fullscreen'].setAttribute('aria-pressed', on ? 'true' : 'false');
+      if (on) scheduleFsUiHide();
       if (on && document.documentElement.requestFullscreen && !document.fullscreenElement) {
         document.documentElement.requestFullscreen().catch(function () { /* kompakte Ansicht reicht */ });
       }

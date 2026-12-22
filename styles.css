@@ -14,7 +14,9 @@ body.compare #map2 { left: 50%; }
 /* Quellenangaben über dem Bedienpanel sichtbar halten */
 .leaflet-bottom { margin-bottom: 152px; }
 body.panel-expanded .leaflet-bottom { margin-bottom: 384px; }
-body.fullscreen .leaflet-bottom { margin-bottom: 132px; }
+body.fullscreen .leaflet-bottom { margin-bottom: 66px; transition: margin-bottom .35s ease; }
+body.fullscreen.fs-ui-hidden .leaflet-bottom { margin-bottom: 2px; }
+body.fullscreen .leaflet-control-attribution { font-size: 9px; padding: 0 4px; background: rgba(255,255,255,.65); }
 body.compare .leaflet-control-attribution {
   max-width: 46vw; white-space: normal; line-height: 1.25;
 }
@@ -181,28 +183,73 @@ button.danger { background: #fff1f2; border-color: #fda4af; color: #9f1239; }
 #offline-progress-text { font-size: 14px; color: #526152; margin: 6px 0 10px; }
 #offline-panel .tour-actions button { min-height: 48px; flex: 1 1 auto; }
 
-/* ----- Vollbildmodus: Karte maximal, nur das Nötigste ----- */
+/* ----- Vollbildmodus: Karte maximal, nur schmale Leiste -----
+   Unten nur eine halbtransparente Zeile (Distanz, Dauer, Tempo,
+   Status + Aufzeichnungs-Knopf). Nach wenigen Sekunden ohne
+   Berührung blenden sich alle Bedienelemente aus (Klasse
+   fs-ui-hidden, per app.js), die Karte ist dann 100 % sichtbar;
+   ein Tipp auf die Karte blendet sie wieder ein. Die Attribution
+   bleibt klein sichtbar (Lizenz). */
 body.fullscreen #topbar { display: none; }
-body.fullscreen .leaflet-top { margin-top: calc(60px + env(safe-area-inset-top)); }
+body.fullscreen .leaflet-top { margin-top: calc(52px + env(safe-area-inset-top)); }
 body.fullscreen #panel {
-  background: rgba(255,255,255,.88);
-  padding-top: 8px;
+  left: calc(8px + env(safe-area-inset-left));
+  right: calc(8px + env(safe-area-inset-right));
+  bottom: calc(8px + env(safe-area-inset-bottom));
+  display: flex; align-items: center; gap: 8px;
+  background: rgba(255,255,255,.82);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  border: 1px solid rgba(160,180,165,.6); border-radius: 14px;
+  padding: 6px 8px;
+  transition: opacity .35s ease, transform .35s ease;
 }
-body.fullscreen #stats { margin-bottom: 8px; }
+body.fullscreen #stats {
+  flex: 1 1 auto; min-width: 0; margin-bottom: 0; gap: 2px 8px;
+}
+body.fullscreen .stat-label { display: none; }
+body.fullscreen .stat-value { font-size: 14.5px; }
 /* Nur Distanz, Dauer, Tempo und Status zeigen */
 body.fullscreen .stat:nth-child(4),
 body.fullscreen .stat:nth-child(5),
 body.fullscreen .stat:nth-child(6),
 body.fullscreen .stat:nth-child(7) { display: none; }
+body.fullscreen #controls { flex: 0 0 auto; flex-wrap: nowrap; gap: 6px; }
+body.fullscreen #controls button {
+  flex: 0 0 auto; min-height: 40px; padding: 6px 10px; font-size: 13.5px;
+  border-radius: 10px; white-space: nowrap;
+}
 body.fullscreen #secondary-controls,
 body.fullscreen .hint { display: none; }
+body.fullscreen #message {
+  position: fixed; left: 8px; right: 8px;
+  bottom: calc(64px + env(safe-area-inset-bottom)); margin-bottom: 0;
+  background: rgba(238,244,238,.94);
+}
 #btn-exit-fullscreen {
   position: fixed; z-index: 1100;
   top: calc(8px + env(safe-area-inset-top));
   right: calc(8px + env(safe-area-inset-right));
-  min-height: 44px; padding: 8px 14px; font-size: 15px;
-  background: rgba(20, 83, 45, .92); border-color: rgba(255,255,255,.5); color: #fff;
+  min-height: 40px; padding: 6px 12px; font-size: 14px;
+  background: rgba(20, 83, 45, .88); border-color: rgba(255,255,255,.5); color: #fff;
   box-shadow: 0 2px 8px rgba(0,0,0,.35);
+  transition: opacity .35s ease, transform .35s ease;
+}
+body.fullscreen .gps-btn { width: 44px; height: 44px; min-height: 44px; font-size: 25px; }
+body.fullscreen .compare-bar { transition: opacity .35s ease, transform .35s ease; }
+body.fullscreen .leaflet-control-container .leaflet-top { transition: opacity .35s ease; }
+/* Ausgeblendete Bedienelemente: unsichtbar und nicht tippbar,
+   damit die Karte darunter frei bedienbar bleibt. */
+body.fullscreen.fs-ui-hidden #panel {
+  opacity: 0; transform: translateY(calc(100% + 16px)); pointer-events: none;
+}
+body.fullscreen.fs-ui-hidden #btn-exit-fullscreen {
+  opacity: 0; transform: translateY(-140%); pointer-events: none;
+}
+body.fullscreen.fs-ui-hidden .compare-bar {
+  opacity: 0; transform: translateY(-140%); pointer-events: none;
+}
+body.fullscreen.fs-ui-hidden .leaflet-control-container .leaflet-top {
+  opacity: 0; pointer-events: none;
 }
 
 /* ----- GPS-Knopf auf jeder Karte (oben rechts) ----- */
