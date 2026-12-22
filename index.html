@@ -18,7 +18,7 @@
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <link rel="stylesheet" href="styles.css">
 </head>
-<body>
+<body class="panel-collapsed">
 <div id="map" aria-label="Karte"></div>
 <div id="map2" aria-label="Zweite Karte (Kartenvergleich)" hidden></div>
 <div id="swipe-divider" hidden aria-hidden="true"><div id="swipe-handle">↔</div></div>
@@ -78,6 +78,7 @@
 </div>
 
 <section id="panel" aria-label="Aufzeichnung">
+  <button id="btn-panel-toggle" type="button" aria-expanded="false" aria-controls="secondary-controls" aria-label="Menü anzeigen"><span class="panel-grip" aria-hidden="true"></span><span id="panel-toggle-label">⌃ Menü</span></button>
   <div id="message" role="status" aria-live="polite" hidden></div>
   <div id="stats">
     <div class="stat"><span class="stat-label">Distanz</span><span class="stat-value" id="stat-distance">0,00 km</span></div>

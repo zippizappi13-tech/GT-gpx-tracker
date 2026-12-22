@@ -39,6 +39,14 @@ einfach die Dateien ausliefern, z. B. über GitHub Pages.
   im Hochformat), jede mit eigener
   Kartenauswahl (alle fünf Karten). Schwenken/Zoomen bewegt beide;
   GPS-Position und Track sind auf beiden sichtbar.
+- **Kompaktes Bedienpanel:** Standardmäßig eingeklappt, damit die
+  Karte den größten Teil des Bildschirms bekommt – sichtbar sind nur
+  Distanz, Dauer, Tempo, Status und der Aufzeichnungs-Knopf. Über
+  den Griff „⌃ Menü“ oben am Panel lassen sich alle weiteren Knöpfe
+  (Karte folgt, Touren, Vollbild, Offline, Wisch-/Kartenvergleich,
+  Zeichnen, Zeichnungen) und die vollständige Statistik ausklappen;
+  der Zustand wird gemerkt. Die GPS-Zentrierung berücksichtigt die
+  jeweilige Panelhöhe (sichtbare Kartenmitte).
 - **Aufzeichnung** mit Start / Pause / Weiter / Beenden;
   Distanz, Dauer, aktuelles und durchschnittliches Tempo, Höhe und
   Anstieg. Punkte mit Genauigkeit über 50 m, Stillstand-Jitter und

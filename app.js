@@ -587,7 +587,8 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
     var gpsButtons = [];
 
     var el = {};
-    ['message', 'stat-distance', 'stat-duration', 'stat-speed', 'stat-avg-speed', 'stat-ele',
+    ['panel', 'btn-panel-toggle', 'panel-toggle-label',
+     'message', 'stat-distance', 'stat-duration', 'stat-speed', 'stat-avg-speed', 'stat-ele',
      'stat-ascent', 'stat-accuracy', 'stat-status', 'btn-start', 'btn-pause', 'btn-resume',
      'btn-finish', 'btn-discard', 'btn-follow', 'btn-tours', 'tours-panel',
      'btn-close-tours', 'tours-list', 'tours-empty', 'btn-fullscreen',
@@ -941,6 +942,31 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       if (state.follow && state.lastPos) centerOnPosition([state.lastPos.lat, state.lastPos.lng], map.getZoom(), true);
     });
     map.on('dragstart', function () { if (state.follow) { state.follow = false; updateFollowBtn(); } });
+
+    /* ----- Bedienpanel ein-/ausklappen -----
+       Standard eingeklappt, damit die Karte den größten Teil des
+       Bildschirms bekommt (nur kompakte Statistik + Aufzeichnungs-
+       Knopf). Ausgeklappt sind alle weiteren Knöpfe erreichbar.
+       Der Zustand wird gemerkt; nach dem Umschalten wird die
+       sichtbare Kartenmitte neu vermessen und bei aktivem Folgen
+       der GPS-Punkt wieder mittig geholt. */
+    var panelExpanded = false;
+    try { panelExpanded = localStorage.getItem('gpx-panel-expanded') === '1'; } catch (e) { /* ignorieren */ }
+    function applyPanelExpanded() {
+      document.body.classList.toggle('panel-expanded', panelExpanded);
+      document.body.classList.toggle('panel-collapsed', !panelExpanded);
+      el['btn-panel-toggle'].setAttribute('aria-expanded', panelExpanded ? 'true' : 'false');
+      el['btn-panel-toggle'].setAttribute('aria-label', panelExpanded ? 'Menü ausblenden' : 'Menü anzeigen');
+      el['panel-toggle-label'].textContent = panelExpanded ? '⌄ Menü' : '⌃ Menü';
+    }
+    applyPanelExpanded();
+    el['btn-panel-toggle'].addEventListener('click', function () {
+      panelExpanded = !panelExpanded;
+      applyPanelExpanded();
+      try { localStorage.setItem('gpx-panel-expanded', panelExpanded ? '1' : '0'); } catch (e) { /* ignorieren */ }
+      requestAnimationFrame(function () { refreshMapSize(); recenterIfFollowing(); });
+      setTimeout(recenterIfFollowing, 120);
+    });
 
     /* ----- Gespeicherte Touren ----- */
     function viewTrack(track) {
