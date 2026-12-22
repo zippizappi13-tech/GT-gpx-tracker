@@ -330,6 +330,9 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
     var map = L.map('map', { zoomControl: false, maxZoom: 20 })
       .setView([48.1372, 11.5756], 12); // München als Startansicht
     map.attributionControl.setPrefix(false);
+    // Quellenangabe unten links, damit unten rechts der daumenfreundliche
+    // GPS-Knopf frei über dem Bedienpanel sitzen kann.
+    map.attributionControl.setPosition('bottomleft');
 
     function wms(url, layer) {
       return L.tileLayer.wms(url, {
@@ -652,8 +655,9 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
     function hideMessage() { el['message'].hidden = true; }
 
     /* ----- GPS-Knopf auf jeder Karte -----
-       Runder ◎-Knopf oben rechts in jedem Kartenfenster (Hauptkarte,
-       im Wischvergleich einmal, im Kartenvergleich auf beiden Hälften).
+       Runder ◎-Knopf unten rechts in jedem Kartenfenster (Hauptkarte,
+       im Wischvergleich einmal, im Kartenvergleich auf beiden Hälften),
+       daumenfreundlich über dem Bedienpanel bzw. der Vollbild-Leiste.
        Tippen schaltet GPS ein bzw. wieder aus (Toggle): Einschalten
        zentriert auf die Position und schaltet das Folgen an,
        Ausschalten stoppt watchPosition und das Folgen. Während einer
@@ -721,7 +725,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
     }
 
     var GpsControl = L.Control.extend({
-      options: { position: 'topright' },
+      options: { position: 'bottomright' },
       onAdd: function () {
         var wrap = L.DomUtil.create('div', 'leaflet-bar gps-control');
         var btn = L.DomUtil.create('button', 'gps-btn gps-off', wrap);
@@ -1227,6 +1231,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       compare.map2 = L.map('map2', { zoomControl: false, maxZoom: 20 })
         .setView(map.getCenter(), map.getZoom());
       compare.map2.attributionControl.setPrefix(false);
+      compare.map2.attributionControl.setPosition('bottomleft');
       compare.map2.on('resize', scheduleVectorFix);
       compare.map2.addControl(new GpsControl());
       compare.frameGroup2 = L.layerGroup().addTo(compare.map2);

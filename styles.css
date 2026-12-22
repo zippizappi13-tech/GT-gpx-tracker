@@ -11,11 +11,23 @@ html, body {
    Immer nebeneinander (links/rechts), auch auf dem iPhone im Hochformat. */
 body.compare #map { right: 50%; border-right: 3px solid #14532d; }
 body.compare #map2 { left: 50%; }
-/* Quellenangaben über dem Bedienpanel sichtbar halten */
+/* Quellenangaben (unten links) über dem Bedienpanel sichtbar halten */
 .leaflet-bottom { margin-bottom: 152px; }
 body.panel-expanded .leaflet-bottom { margin-bottom: 384px; }
 body.fullscreen .leaflet-bottom { margin-bottom: 66px; transition: margin-bottom .35s ease; }
 body.fullscreen.fs-ui-hidden .leaflet-bottom { margin-bottom: 2px; }
+/* GPS-Knopf unten rechts daumenfreundlich über dem Bedienpanel:
+   etwas höher als die Quellenangabe, damit er auch mit Safe-Area
+   (Home-Indikator) nicht vom Panel verdeckt wird. Im Kartenvergleich
+   gilt das je Kartenhälfte, im Wischvergleich bleibt der Ziehgriff
+   in der Mitte frei. */
+.leaflet-bottom.leaflet-right {
+  margin-bottom: 178px;
+  transition: margin-bottom .35s ease;
+}
+body.panel-expanded .leaflet-bottom.leaflet-right { margin-bottom: 412px; }
+body.fullscreen .leaflet-bottom.leaflet-right { margin-bottom: 104px; }
+body.fullscreen.fs-ui-hidden .leaflet-bottom.leaflet-right { margin-bottom: 2px; }
 body.fullscreen .leaflet-control-attribution { font-size: 9px; padding: 0 4px; background: rgba(255,255,255,.65); }
 body.compare .leaflet-control-attribution {
   max-width: 46vw; white-space: normal; line-height: 1.25;
@@ -219,7 +231,6 @@ button.danger { background: #fff1f2; border-color: #fda4af; color: #9f1239; }
    ein Tipp auf die Karte blendet sie wieder ein. Die Attribution
    bleibt klein sichtbar (Lizenz). */
 body.fullscreen #topbar { display: none; }
-body.fullscreen .leaflet-top { margin-top: calc(52px + env(safe-area-inset-top)); }
 body.fullscreen #panel {
   left: calc(8px + env(safe-area-inset-left));
   right: calc(8px + env(safe-area-inset-right));
@@ -249,7 +260,7 @@ body.fullscreen #controls button {
 body.fullscreen #secondary-controls,
 body.fullscreen .hint { display: none; }
 body.fullscreen #message {
-  position: fixed; left: 8px; right: 8px;
+  position: fixed; left: 8px; right: 76px; /* GPS-Knopf unten rechts frei lassen */
   bottom: calc(64px + env(safe-area-inset-bottom)); margin-bottom: 0;
   background: rgba(238,244,238,.94);
 }
@@ -262,9 +273,11 @@ body.fullscreen #message {
   box-shadow: 0 2px 8px rgba(0,0,0,.35);
   transition: opacity .35s ease, transform .35s ease;
 }
-body.fullscreen .gps-btn { width: 44px; height: 44px; min-height: 44px; font-size: 25px; }
+/* GPS-Knopf auch im Vollbild groß und daumenfreundlich unten rechts
+   über der schmalen Leiste (Abstand regelt .leaflet-bottom.leaflet-right). */
+body.fullscreen .gps-btn { width: 52px; height: 52px; min-height: 52px; font-size: 30px; }
 body.fullscreen .compare-bar { transition: opacity .35s ease, transform .35s ease; }
-body.fullscreen .leaflet-control-container .leaflet-top { transition: opacity .35s ease; }
+.gps-control { transition: opacity .35s ease, transform .35s ease; }
 /* Ausgeblendete Bedienelemente: unsichtbar und nicht tippbar,
    damit die Karte darunter frei bedienbar bleibt. */
 body.fullscreen.fs-ui-hidden #panel {
@@ -276,12 +289,16 @@ body.fullscreen.fs-ui-hidden #btn-exit-fullscreen {
 body.fullscreen.fs-ui-hidden .compare-bar {
   opacity: 0; transform: translateY(-140%); pointer-events: none;
 }
-body.fullscreen.fs-ui-hidden .leaflet-control-container .leaflet-top {
-  opacity: 0; pointer-events: none;
+body.fullscreen.fs-ui-hidden .gps-control {
+  opacity: 0; transform: translateY(16px) scale(.9); pointer-events: none;
 }
 
-/* ----- GPS-Knopf auf jeder Karte (oben rechts) ----- */
-.gps-control { border: none !important; box-shadow: none !important; }
+/* ----- GPS-Knopf auf jeder Karte (unten rechts, Daumen) ----- */
+.leaflet-control.gps-control {
+  border: none !important; box-shadow: none !important;
+  margin-right: calc(12px + env(safe-area-inset-right));
+  margin-bottom: 12px;
+}
 .gps-btn {
   width: 52px; height: 52px; min-height: 52px; padding: 0;
   border-radius: 50%; border: 3px solid #fff;
@@ -297,13 +314,8 @@ body.fullscreen.fs-ui-hidden .leaflet-control-container .leaflet-top {
 @keyframes gps-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
 
 .leaflet-control-attribution { font-size: 10px; }
-.leaflet-top { margin-top: calc(56px + env(safe-area-inset-top)); }
-/* Unter der Vergleichs-/Wisch-Leiste platzieren */
-body.compare .leaflet-top, body.swipe .leaflet-top {
-  margin-top: calc(132px + env(safe-area-inset-top));
-}
-body.fullscreen.compare .leaflet-top, body.fullscreen.swipe .leaflet-top {
-  margin-top: calc(124px + env(safe-area-inset-top));
+.leaflet-bottom.leaflet-left .leaflet-control-attribution {
+  margin-left: calc(8px + env(safe-area-inset-left));
 }
 @media (max-width: 520px) {
   #stats { grid-template-columns: repeat(4, 1fr); }

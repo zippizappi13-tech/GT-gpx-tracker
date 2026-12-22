@@ -20,8 +20,9 @@ einfach die Dateien ausliefern, z. B. über GitHub Pages.
   (hohe Genauigkeit), Positionsmarker mit Genauigkeitskreis und
   Anzeige der GPS-Genauigkeit. Beim ersten GPS-Fix zentriert die
   Karte einmalig auf die aktuelle Position (Zoom 17). Der runde
-  ◎-Knopf oben rechts in jedem Kartenfenster (im Kartenvergleich
-  auf beiden Hälften) schaltet GPS ein und wieder aus: Einschalten
+  ◎-Knopf unten rechts in jedem Kartenfenster (daumenfreundlich
+  über dem Bedienpanel, im Kartenvergleich auf beiden Hälften,
+  Quellenangabe dafür unten links) schaltet GPS ein und wieder aus: Einschalten
   zentriert auf die Position und schaltet das Folgen an,
   Ausschalten stoppt die Ortung, blendet Marker und
   Genauigkeitskreis aus und zeigt „GPS aus“ im Status. Während
