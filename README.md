@@ -56,14 +56,23 @@ einfach die Dateien ausliefern, z. B. über GitHub Pages.
   MapLibre-Protokoll) und fallen sonst aufs Netz zurück. Je Karte
   wird ein Gebiet gehalten; erneutes Speichern an anderer Stelle
   ersetzt es nach erfolgreichem Download. Löschen geht im selben
-  Panel, getrennt je Karte.
+  Panel, getrennt je Karte. Die gespeicherte Fläche wird als
+  gestrichelter Rahmen mit Beschriftung („DTK offline“ orange,
+  „Vektor offline“ blau) auf der Karte angezeigt – auch im
+  Kartenvergleich auf beiden Hälften; im Offline-Panel abschaltbar
+  („Gebietsrahmen auf der Karte anzeigen“, Standard an). Nach einem
+  Neuladen ohne Netz (Flugmodus) sind die Pakete automatisch wieder
+  da: einfach oben DTK25 bzw. Webkarte Vektor wählen.
 - **Zeichnen + KML:** Über „✏ Zeichnen“ Linie, Fläche oder Punkt per
   Tipp auf die Karte setzen (mit Vorschau, Länge/Fläche und
   „Punkt zurück“), benennen, lokal speichern und als **KML-Datei**
   exportieren/teilen. Gespeicherte Zeichnungen stehen unter
   „Zeichnungen“ (ansehen, erneut KML exportieren, löschen).
-- **PWA:** `manifest.webmanifest` + Service Worker (cached nur die
-  App-Shell, keine Kartenkacheln), Icons für den Home-Bildschirm.
+- **PWA:** `manifest.webmanifest` + Service Worker, der die komplette
+  App-Shell inklusive der CDN-Bibliotheken (Leaflet, MapLibre GL)
+  cached, damit die App auch im Flugmodus neu geladen werden kann;
+  Kartenkacheln kommen offline aus der IndexedDB (Offline-Gebiete).
+  Icons für den Home-Bildschirm.
 
 > **Wichtig:** Bei gesperrtem Bildschirm pausiert die Aufzeichnung –
 > das ist eine Grenze von Web-Apps auf dem iPhone. Die App versucht,

@@ -169,6 +169,16 @@ function tilesForArea(centerLat, centerLng, sizeM, minZoom, maxZoom) {
 
 function tileKey(t) { return 'dtk25/' + t.z + '/' + t.x + '/' + t.y; }
 
+/* Gebietsgrenzen eines Offline-Pakets als [[Süd, West], [Nord, Ost]] –
+   dieselbe Rechnung wie in tilesForArea, damit der Rahmen auf der Karte
+   genau die Fläche zeigt, für die Kacheln gespeichert sind. */
+function offlineAreaBounds(centerLat, centerLng, sizeM) {
+  var half = sizeM / 2;
+  var dLat = half / 111320;
+  var dLng = half / (111320 * Math.cos(centerLat * Math.PI / 180));
+  return [[centerLat - dLat, centerLng - dLng], [centerLat + dLat, centerLng + dLng]];
+}
+
 /* ----- Offline-Paket Webkarte Vektor -----
    Zwei Vektorquellen des LDBV (by bis Zoom 15, by_hl/Schummerung bis
    Zoom 14; MapLibre-Zoom = Leaflet-Zoom - 1). Dazu Style, TileJSONs,
@@ -264,7 +274,7 @@ function swipeClipRect(nw, se, ratio) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { haversineM: haversineM, computeStats: computeStats, shouldAcceptPoint: shouldAcceptPoint, buildGpx: buildGpx, escapeXml: escapeXml, tilesForArea: tilesForArea, dtkTileUrl: dtkTileUrl, tileKey: tileKey, OFFLINE: OFFLINE, clampRatio: clampRatio, swipeClipRect: swipeClipRect, VECTOR_OFFLINE: VECTOR_OFFLINE, vectorOfflineItems: vectorOfflineItems, vectorKeyForUrl: vectorKeyForUrl, lineLengthM: lineLengthM, polygonAreaM2: polygonAreaM2, buildKml: buildKml };
+  module.exports = { haversineM: haversineM, computeStats: computeStats, shouldAcceptPoint: shouldAcceptPoint, buildGpx: buildGpx, escapeXml: escapeXml, tilesForArea: tilesForArea, dtkTileUrl: dtkTileUrl, tileKey: tileKey, offlineAreaBounds: offlineAreaBounds, OFFLINE: OFFLINE, clampRatio: clampRatio, swipeClipRect: swipeClipRect, VECTOR_OFFLINE: VECTOR_OFFLINE, vectorOfflineItems: vectorOfflineItems, vectorKeyForUrl: vectorKeyForUrl, lineLengthM: lineLengthM, polygonAreaM2: polygonAreaM2, buildKml: buildKml };
 }
 
 /* ---------- Browser-App ---------- */
@@ -425,6 +435,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       scheduleVectorFix(); // Vektor-Canvas an aktuelle Kartengröße anpassen
     }
 
+    var offlineFrameGroup = L.layerGroup().addTo(map); // Rahmen der Offline-Gebiete
     var trackGroup = L.layerGroup().addTo(map);   // laufende Aufzeichnung
     var viewedGroup = L.layerGroup().addTo(map);  // angesehene gespeicherte Tour
     var segmentLines = [];
@@ -434,7 +445,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
     var posMarker2 = null, accCircle2 = null, segmentLines2 = [];
 
     function bringOverlaysToFront() {
-      [viewedGroup, trackGroup].forEach(function (g) {
+      [offlineFrameGroup, viewedGroup, trackGroup].forEach(function (g) {
         g.eachLayer(function (l) { if (l.bringToFront) l.bringToFront(); });
       });
       if (accCircle && accCircle.bringToFront) accCircle.bringToFront();
@@ -503,6 +514,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
      'offline-info', 'offline-progress-wrap', 'offline-progress', 'offline-progress-text',
      'btn-offline-download', 'btn-offline-cancel', 'btn-offline-delete',
      'offline-vector-info', 'btn-offline-vector-download', 'btn-offline-vector-delete',
+     'offline-frames-toggle',
      'btn-swipe', 'btn-compare', 'swipe-bar', 'compare-bar', 'swipe-left',
      'swipe-right', 'compare-1', 'compare-2', 'swipe-divider', 'map2',
      'btn-draw', 'draw-bar', 'draw-type', 'btn-draw-undo', 'btn-draw-finish',
@@ -1006,7 +1018,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
     /* ----- Kartenvergleich (zwei synchronisierte Karten) -----
        Zweite Karte unter- bzw. neben der ersten; Schwenken/Zoomen auf
        einer bewegt die andere mit. Position und Track werden gespiegelt. */
-    var compare = { active: false, map2: null, base2: null, trackGroup2: null, syncing: false };
+    var compare = { active: false, map2: null, base2: null, trackGroup2: null, frameGroup2: null, syncing: false };
 
     function ensureMap2() {
       if (compare.map2) return;
@@ -1015,7 +1027,9 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       compare.map2.attributionControl.setPrefix(false);
       compare.map2.on('resize', scheduleVectorFix);
       compare.map2.addControl(new GpsControl());
+      compare.frameGroup2 = L.layerGroup().addTo(compare.map2);
       compare.trackGroup2 = L.layerGroup().addTo(compare.map2);
+      renderOfflineFrames(); // Gebietsrahmen auch auf der zweiten Karte
       function sync(from, to) {
         from.on('move', function () {
           if (compare.syncing || !compare.active) return;
@@ -1037,6 +1051,9 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       if (key === 'dtk25') basemaps.dtk25 = compare.base2;
       compare.base2.addTo(compare.map2);
       scheduleVectorFix();
+      if (compare.frameGroup2) {
+        compare.frameGroup2.eachLayer(function (l) { if (l.bringToFront) l.bringToFront(); });
+      }
       if (compare.trackGroup2) {
         compare.trackGroup2.eachLayer(function (l) { if (l.bringToFront) l.bringToFront(); });
       }
@@ -1154,6 +1171,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
     var OFFLINE_KINDS = {
       dtk25: {
         label: 'DTK25', store: 'tiles', metaKey: 'dtk25-area',
+        frameLabel: 'DTK offline', frameColor: '#b45309',
         infoId: 'offline-info', downloadId: 'btn-offline-download', deleteId: 'btn-offline-delete',
         zoomText: 'Zoom 12–17',
         items: function (center) {
@@ -1170,6 +1188,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       },
       webvektor: {
         label: 'Webkarte Vektor', store: 'vectortiles', metaKey: 'webvektor-area',
+        frameLabel: 'Vektor offline', frameColor: '#1d4ed8',
         infoId: 'offline-vector-info', downloadId: 'btn-offline-vector-download', deleteId: 'btn-offline-vector-delete',
         zoomText: 'Zoom 10–15 inkl. Schriften und Symbole',
         items: function (center) { return vectorOfflineItems(center.lat, center.lng); },
@@ -1182,6 +1201,54 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
         }
       }
     };
+
+    /* ----- Rahmen der Offline-Gebiete auf der Karte -----
+       Zeigt für jedes gespeicherte Paket die 10×10-km-Fläche als
+       gestrichelten Rahmen mit kleiner Beschriftung, damit klar ist,
+       wo gecachte Kacheln vorhanden sind. Standardmäßig an, im
+       Offline-Panel abschaltbar. Rahmen sind nicht interaktiv und
+       blockieren weder Tippen noch Zeichnen. */
+    var offlineAreas = { dtk25: null, webvektor: null };
+    var showOfflineFrames = true;
+    try { showOfflineFrames = localStorage.getItem('gpx-offline-frames') !== '0'; } catch (e) { /* ignorieren */ }
+
+    function renderOfflineFrames() {
+      [offlineFrameGroup, compare.frameGroup2].forEach(function (group) {
+        if (!group) return;
+        group.clearLayers();
+        if (!showOfflineFrames) return;
+        Object.keys(OFFLINE_KINDS).forEach(function (kind) {
+          var meta = offlineAreas[kind];
+          if (!meta || typeof meta.lat !== 'number' || typeof meta.lng !== 'number') return;
+          var cfg = OFFLINE_KINDS[kind];
+          var bounds = offlineAreaBounds(meta.lat, meta.lng, meta.sizeM || 10000);
+          L.rectangle(bounds, {
+            color: cfg.frameColor, weight: 3, dashArray: '8 6',
+            fillColor: cfg.frameColor, fillOpacity: 0.05, interactive: false
+          }).addTo(group);
+          L.marker([bounds[1][0], bounds[0][1]], {
+            interactive: false, keyboard: false,
+            icon: L.divIcon({
+              className: 'offline-frame-icon',
+              html: '<span class="offline-frame-tag" style="background:' + cfg.frameColor + '">' +
+                cfg.frameLabel + '</span>',
+              iconSize: [0, 0]
+            })
+          }).addTo(group);
+        });
+      });
+      bringOverlaysToFront();
+    }
+
+    /* Nur die Gebiets-Metadaten laden (nicht alle Kacheln), damit die
+       Rahmen nach einem Offline-Reload sofort wieder da sind. */
+    function loadOfflineFrames() {
+      return Promise.all(Object.keys(OFFLINE_KINDS).map(function (kind) {
+        return dbGet('offline', OFFLINE_KINDS[kind].metaKey)
+          .then(function (meta) { offlineAreas[kind] = meta || null; })
+          .catch(function () { offlineAreas[kind] = null; });
+      })).then(renderOfflineFrames);
+    }
 
     function refreshOfflineInfo() {
       var jobs = Object.keys(OFFLINE_KINDS).map(function (kind) {
@@ -1207,9 +1274,10 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
           }
           el[cfg.infoId].textContent = text;
           el[cfg.deleteId].hidden = !(meta && tiles.length);
+          offlineAreas[kind] = (meta && tiles.length) ? meta : null;
         });
       });
-      return Promise.all(jobs);
+      return Promise.all(jobs).then(function () { renderOfflineFrames(); });
     }
 
     function setOfflineProgress(done, total, failed) {
@@ -1320,6 +1388,12 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       refreshOfflineInfo();
     });
     el['btn-close-offline'].addEventListener('click', function () { el['offline-panel'].hidden = true; });
+    el['offline-frames-toggle'].checked = showOfflineFrames;
+    el['offline-frames-toggle'].addEventListener('change', function () {
+      showOfflineFrames = el['offline-frames-toggle'].checked;
+      try { localStorage.setItem('gpx-offline-frames', showOfflineFrames ? '1' : '0'); } catch (e) { /* ignorieren */ }
+      renderOfflineFrames();
+    });
     el['btn-offline-download'].addEventListener('click', function () { downloadOfflineArea('dtk25'); });
     el['btn-offline-vector-download'].addEventListener('click', function () { downloadOfflineArea('webvektor'); });
     el['btn-offline-cancel'].addEventListener('click', function () { offlineState.cancel = true; });
@@ -1515,7 +1589,9 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
     /* ----- Start ----- */
     var savedBase = null;
     try { savedBase = localStorage.getItem('gpx-basemap'); } catch (e) { /* ignorieren */ }
-    setBasemap(savedBase && basemaps[savedBase] ? savedBase : 'dop20c');
+    setBasemap(['dop20c', 'dop20g', 'dtk25', 'webvektor', 'osm'].indexOf(savedBase) >= 0
+      ? savedBase : 'dop20c');
+    loadOfflineFrames(); // Gebietsrahmen auch nach Offline-Reload anzeigen
     updateButtons(); updateStats(); updateFollowBtn();
     setInterval(updateStats, 500);
     restoreSession();
