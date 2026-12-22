@@ -150,7 +150,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
     var LDBV_ATTR = '© Bayerische Vermessungsverwaltung (LDBV), <a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>';
     var OSM_ATTR = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende';
 
-    var map = L.map('map', { zoomControl: true, maxZoom: 20 })
+    var map = L.map('map', { zoomControl: false, maxZoom: 20 })
       .setView([48.1372, 11.5756], 12); // München als Startansicht
     map.attributionControl.setPrefix(false);
 
@@ -302,11 +302,13 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       follow: true
     };
     var watchId = null, wakeLock = null, msgTimer = null;
+    var gpsState = 'off'; // off | waiting | active | error
+    var gpsButtons = [];
 
     var el = {};
     ['message', 'stat-distance', 'stat-duration', 'stat-speed', 'stat-avg-speed', 'stat-ele',
      'stat-ascent', 'stat-accuracy', 'stat-status', 'btn-start', 'btn-pause', 'btn-resume',
-     'btn-finish', 'btn-discard', 'btn-locate', 'btn-follow', 'btn-tours', 'tours-panel',
+     'btn-finish', 'btn-discard', 'btn-follow', 'btn-tours', 'tours-panel',
      'btn-close-tours', 'tours-list', 'tours-empty', 'btn-fullscreen',
      'btn-exit-fullscreen', 'btn-offline', 'offline-panel', 'btn-close-offline',
      'offline-info', 'offline-progress-wrap', 'offline-progress', 'offline-progress-text',
@@ -323,6 +325,50 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       if (ms) msgTimer = setTimeout(function () { el['message'].hidden = true; }, ms);
     }
     function hideMessage() { el['message'].hidden = true; }
+
+    /* ----- GPS-Knopf auf jeder Karte -----
+       Runder ◎-Knopf oben rechts in jedem Kartenfenster (Hauptkarte,
+       im Wischvergleich einmal, im Kartenvergleich auf beiden Hälften).
+       Tippen aktiviert GPS bzw. springt zur aktuellen Position.
+       Farbe zeigt den Zustand: weiß = aus, gelb pulsierend = sucht,
+       grün = GPS aktiv, rot = Fehler/kein Zugriff. */
+    function updateGpsButtons() {
+      var label = gpsState === 'active' ? 'GPS aktiv – zur aktuellen Position springen'
+        : gpsState === 'waiting' ? 'GPS sucht Position …'
+        : gpsState === 'error' ? 'GPS nicht verfügbar – erneut versuchen'
+        : 'GPS aktivieren und zur aktuellen Position springen';
+      gpsButtons.forEach(function (btn) {
+        btn.className = 'gps-btn gps-' + gpsState;
+        btn.setAttribute('aria-pressed', gpsState === 'active' || gpsState === 'waiting' ? 'true' : 'false');
+        btn.setAttribute('aria-label', label);
+        btn.title = label;
+      });
+    }
+    function setGpsState(s) { gpsState = s; updateGpsButtons(); }
+
+    function locate() {
+      state.follow = true; updateFollowBtn();
+      if (!ensureWatch()) return;
+      if (state.lastPos) map.setView([state.lastPos.lat, state.lastPos.lng], Math.max(map.getZoom(), 16));
+      else showMessage('Position wird ermittelt …', 5000);
+    }
+
+    var GpsControl = L.Control.extend({
+      options: { position: 'topright' },
+      onAdd: function () {
+        var wrap = L.DomUtil.create('div', 'leaflet-bar gps-control');
+        var btn = L.DomUtil.create('button', 'gps-btn gps-off', wrap);
+        btn.type = 'button';
+        btn.textContent = '◎';
+        btn.addEventListener('click', locate);
+        L.DomEvent.disableClickPropagation(wrap);
+        L.DomEvent.disableScrollPropagation(wrap);
+        gpsButtons.push(btn);
+        updateGpsButtons();
+        return wrap;
+      }
+    });
+    map.addControl(new GpsControl());
 
     function fmtKm(m) { return (m / 1000).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' km'; }
     function fmtDuration(ms) {
@@ -414,10 +460,13 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
     function ensureWatch() {
       if (watchId !== null) return true;
       if (!('geolocation' in navigator)) {
+        setGpsState('error');
         showMessage('Dieses Gerät bzw. dieser Browser unterstützt keine Standortbestimmung (Geolocation).');
         return false;
       }
+      setGpsState(state.lastPos ? 'active' : 'waiting');
       watchId = navigator.geolocation.watchPosition(onPosition, function (err) {
+        setGpsState('error');
         showMessage(geoErrorText(err));
       }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
       return true;
@@ -425,6 +474,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
 
     function onPosition(pos) {
       hideMessage();
+      if (gpsState !== 'active') setGpsState('active');
       var c = pos.coords;
       var p = {
         lat: c.latitude, lng: c.longitude,
@@ -596,13 +646,6 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       }
     });
 
-    el['btn-locate'].addEventListener('click', function () {
-      state.follow = true; updateFollowBtn();
-      if (!ensureWatch()) return;
-      if (state.lastPos) map.setView([state.lastPos.lat, state.lastPos.lng], Math.max(map.getZoom(), 16));
-      else showMessage('Position wird ermittelt …', 5000);
-    });
-
     function updateFollowBtn() {
       el['btn-follow'].textContent = 'Karte folgt: ' + (state.follow ? 'an' : 'aus');
       el['btn-follow'].setAttribute('aria-pressed', state.follow ? 'true' : 'false');
@@ -712,6 +755,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       if (on === swipe.active) return;
       if (on && compare.active) setCompare(false);
       swipe.active = on;
+      document.body.classList.toggle('swipe', on);
       el['btn-swipe'].setAttribute('aria-pressed', on ? 'true' : 'false');
       el['swipe-bar'].hidden = !on;
       el['swipe-divider'].hidden = !on;
@@ -776,6 +820,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       compare.map2 = L.map('map2', { zoomControl: false, maxZoom: 20 })
         .setView(map.getCenter(), map.getZoom());
       compare.map2.attributionControl.setPrefix(false);
+      compare.map2.addControl(new GpsControl());
       compare.trackGroup2 = L.layerGroup().addTo(compare.map2);
       function sync(from, to) {
         from.on('move', function () {

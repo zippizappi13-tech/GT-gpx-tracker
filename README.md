@@ -18,7 +18,12 @@ einfach die Dateien ausliefern, z. B. über GitHub Pages.
 - **Live-GPS** per `navigator.geolocation.watchPosition`
   (hohe Genauigkeit), Positionsmarker mit Genauigkeitskreis und
   Anzeige der GPS-Genauigkeit. Beim ersten GPS-Fix zentriert die
-  Karte einmalig auf die aktuelle Position (Zoom 17).
+  Karte einmalig auf die aktuelle Position (Zoom 17). Der runde
+  ◎-Knopf oben rechts in jedem Kartenfenster (im Kartenvergleich
+  auf beiden Hälften) aktiviert GPS bzw. springt zur aktuellen
+  Position; seine Farbe zeigt den Zustand (weiß = aus, gelb =
+  sucht, grün = aktiv, rot = Fehler). Zoom-Knöpfe (+/−) gibt es
+  nicht – Zoomen geht per Pinch oder Doppeltipp.
 - **Wischvergleich (Map-Swipe):** „↔ Wischvergleich“ zeigt zwei
   Rasterkarten (Standard: DOP20 Farbe links, DTK25 rechts) in einer
   Karte mit ziehbarem senkrechtem Trennbalken; links/rechts oben
