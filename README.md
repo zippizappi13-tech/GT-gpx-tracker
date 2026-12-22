@@ -45,14 +45,23 @@ einfach die Dateien ausliefern, z. B. über GitHub Pages.
 - **Wiederherstellung:** Eine laufende Aufzeichnung wird lokal
   zwischengespeichert und nach Neuladen der Seite (pausiert)
   wiederhergestellt.
-- **Offline-Gebiet (DTK25):** Über „Gebiet offline speichern“ lassen
-  sich 10 × 10 km DTK25 um die aktuelle Kartenmitte (Zoom 12–17,
-  ca. 3.300 Kacheln, grob 100 MB) in die IndexedDB des Browsers
-  laden – mit Fortschrittsanzeige, Abbrechen und Nachladen nur der
-  fehlenden Kacheln. Die DTK25-Ebene liest danach zuerst aus dem
-  lokalen Speicher und fällt sonst aufs Netz zurück. Es wird ein
-  Gebiet gehalten; erneutes Speichern an anderer Stelle ersetzt es
-  nach erfolgreichem Download. Löschen geht im selben Panel.
+- **Offline-Gebiete (DTK25 + Webkarte Vektor):** Über „Gebiet offline
+  speichern“ lassen sich je 10 × 10 km um die aktuelle Kartenmitte
+  in die IndexedDB des Browsers laden – DTK25 Zoom 12–17
+  (ca. 3.300 Kacheln, grob 100 MB) und Webkarte Vektor Zoom 10–15
+  inkl. Style, Sprites und Glyphen (ca. 350 Dateien, grob 30 MB) –
+  mit Fortschrittsanzeige, Abbrechen und Nachladen nur der fehlenden
+  Dateien. Beide Karten lesen danach zuerst aus dem lokalen Speicher
+  (DTK25 als Cache-first-Ebene, Vektor über ein eigenes
+  MapLibre-Protokoll) und fallen sonst aufs Netz zurück. Je Karte
+  wird ein Gebiet gehalten; erneutes Speichern an anderer Stelle
+  ersetzt es nach erfolgreichem Download. Löschen geht im selben
+  Panel, getrennt je Karte.
+- **Zeichnen + KML:** Über „✏ Zeichnen“ Linie, Fläche oder Punkt per
+  Tipp auf die Karte setzen (mit Vorschau, Länge/Fläche und
+  „Punkt zurück“), benennen, lokal speichern und als **KML-Datei**
+  exportieren/teilen. Gespeicherte Zeichnungen stehen unter
+  „Zeichnungen“ (ansehen, erneut KML exportieren, löschen).
 - **PWA:** `manifest.webmanifest` + Service Worker (cached nur die
   App-Shell, keine Kartenkacheln), Icons für den Home-Bildschirm.
 

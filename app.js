@@ -76,6 +76,62 @@ function buildGpx(track) {
   return lines.join('\n') + '\n';
 }
 
+/* ----- Zeichnungen: Maße und KML-Export ----- */
+function lineLengthM(points) {
+  var sum = 0;
+  for (var i = 1; i < (points || []).length; i++) sum += haversineM(points[i - 1], points[i]);
+  return sum;
+}
+
+/* Polygonfläche auf der Kugel (Chamberlain/Duquette), Ergebnis in m². */
+function polygonAreaM2(points) {
+  if (!points || points.length < 3) return 0;
+  var R = 6371000, total = 0;
+  for (var i = 0; i < points.length; i++) {
+    var p1 = points[i], p2 = points[(i + 1) % points.length];
+    total += (p2.lng - p1.lng) * Math.PI / 180 *
+      (2 + Math.sin(p1.lat * Math.PI / 180) + Math.sin(p2.lat * Math.PI / 180));
+  }
+  return Math.abs(total * R * R / 2);
+}
+
+function kmlCoords(points) {
+  return (points || []).map(function (p) {
+    return p.lng.toFixed(7) + ',' + p.lat.toFixed(7) + ',0';
+  }).join(' ');
+}
+
+function buildKml(drawing) {
+  var name = escapeXml(drawing.name || 'Zeichnung');
+  var pts = drawing.points || [];
+  var geom = '';
+  if (drawing.type === 'point' && pts.length) {
+    geom = '<Point><coordinates>' + kmlCoords([pts[0]]) + '</coordinates></Point>';
+  } else if (drawing.type === 'polygon' && pts.length >= 3) {
+    var ring = pts.slice();
+    var first = ring[0], last = ring[ring.length - 1];
+    if (first.lat !== last.lat || first.lng !== last.lng) ring.push(first);
+    geom = '<Polygon><outerBoundaryIs><LinearRing><coordinates>' +
+      kmlCoords(ring) + '</coordinates></LinearRing></outerBoundaryIs></Polygon>';
+  } else {
+    geom = '<LineString><tessellate>1</tessellate><coordinates>' +
+      kmlCoords(pts) + '</coordinates></LineString>';
+  }
+  var desc = drawing.type === 'line'
+    ? 'Länge: ' + (lineLengthM(pts) / 1000).toFixed(3).replace('.', ',') + ' km'
+    : drawing.type === 'polygon'
+      ? 'Fläche: ' + (polygonAreaM2(pts) / 10000).toFixed(3).replace('.', ',') + ' ha'
+      : 'Punkt';
+  return '<?xml version="1.0" encoding="UTF-8"?>\n' +
+    '<kml xmlns="http://www.opengis.net/kml/2.2">\n<Document>\n' +
+    '<name>' + name + '</name>\n' +
+    '<Style id="zeichnung"><LineStyle><color>ff2626dc</color><width>4</width></LineStyle>' +
+    '<PolyStyle><color>552626dc</color></PolyStyle></Style>\n' +
+    '<Placemark><name>' + name + '</name><description>' + escapeXml(desc) + '</description>' +
+    '<styleUrl>#zeichnung</styleUrl>' + geom + '</Placemark>\n' +
+    '</Document>\n</kml>\n';
+}
+
 /* ----- Offline-Kacheln (DTK25) -----
    Kachelraster wie bei Leaflet/OSM (256 px, EPSG:3857). Für ein Gebiet
    von sizeM × sizeM Metern um einen Mittelpunkt werden alle Kacheln der
@@ -113,6 +169,74 @@ function tilesForArea(centerLat, centerLng, sizeM, minZoom, maxZoom) {
 
 function tileKey(t) { return 'dtk25/' + t.z + '/' + t.x + '/' + t.y; }
 
+/* ----- Offline-Paket Webkarte Vektor -----
+   Zwei Vektorquellen des LDBV (by bis Zoom 15, by_hl/Schummerung bis
+   Zoom 14; MapLibre-Zoom = Leaflet-Zoom - 1). Dazu Style, TileJSONs,
+   Sprites und Glyphen der im Style genutzten Schriften (lateinische
+   Bereiche), sonst fehlen offline Beschriftungen und Symbole. */
+var VECTOR_OFFLINE = {
+  sizeM: 10000,
+  base: 'https://vtod1.bayernwolke.de',
+  styleUrl: 'https://vtod1.bayernwolke.de/styles/by_style_standard.json',
+  sources: [
+    { id: 'by', path: 'web_vektor_by', minZoom: 10, maxZoom: 15 },
+    { id: 'by_hl', path: 'web_vektor_by_hl', minZoom: 10, maxZoom: 14 }
+  ],
+  fonts: ['Noto Sans Regular', 'Noto Sans Italic', 'Noto Sans Medium', 'Noto Sans Bold',
+    'Roboto Regular', 'Roboto Italic', 'Roboto Medium', 'Roboto Bold'],
+  glyphRanges: ['0-255', '256-511'],
+  avgTileBytes: 90000 // Stichproben: by-Kacheln 40–200 KB, by_hl 24–116 KB
+};
+
+function vectorOfflineItems(centerLat, centerLng) {
+  var items = [];
+  VECTOR_OFFLINE.sources.forEach(function (src) {
+    tilesForArea(centerLat, centerLng, VECTOR_OFFLINE.sizeM, src.minZoom, src.maxZoom)
+      .forEach(function (t) {
+        items.push({
+          key: 'tile/' + src.id + '/' + t.z + '/' + t.x + '/' + t.y,
+          url: VECTOR_OFFLINE.base + '/tiles/' + src.path + '/' + t.z + '/' + t.x + '/' + t.y + '.pbf'
+        });
+      });
+    items.push({
+      key: 'asset/tilejson-' + src.id,
+      url: VECTOR_OFFLINE.base + '/tiles/' + src.path + '/' + src.path + '.json'
+    });
+  });
+  items.push({ key: 'asset/style', url: VECTOR_OFFLINE.styleUrl });
+  ['', '@2x'].forEach(function (suffix) {
+    ['json', 'png'].forEach(function (ext) {
+      items.push({
+        key: 'asset/sprite' + suffix + '.' + ext,
+        url: VECTOR_OFFLINE.base + '/sprites/sprites_by' + suffix + '.' + ext
+      });
+    });
+  });
+  VECTOR_OFFLINE.fonts.forEach(function (font) {
+    VECTOR_OFFLINE.glyphRanges.forEach(function (range) {
+      items.push({
+        key: 'glyph/' + font + '/' + range,
+        url: VECTOR_OFFLINE.base + '/fonts/' + encodeURIComponent(font) + '/' + range + '.pbf'
+      });
+    });
+  });
+  return items;
+}
+
+/* URL einer MapLibre-Anfrage auf den Offline-Schlüssel abbilden. */
+function vectorKeyForUrl(url) {
+  var m = /\/tiles\/(web_vektor_by_hl|web_vektor_by)\/(\d+)\/(\d+)\/(\d+)\.pbf/.exec(url);
+  if (m) return 'tile/' + (m[1] === 'web_vektor_by_hl' ? 'by_hl' : 'by') + '/' + m[2] + '/' + m[3] + '/' + m[4];
+  if (/\/styles\/by_style_standard\.json/.test(url)) return 'asset/style';
+  m = /\/tiles\/(web_vektor_by_hl|web_vektor_by)\/\1\.json/.exec(url);
+  if (m) return 'asset/tilejson-' + (m[1] === 'web_vektor_by_hl' ? 'by_hl' : 'by');
+  m = /\/sprites\/sprites_by(@2x)?\.(json|png)/.exec(url);
+  if (m) return 'asset/sprite' + (m[1] || '') + '.' + m[2];
+  m = /\/fonts\/([^/]+)\/(\d+-\d+)\.pbf/.exec(url);
+  if (m) return 'glyph/' + decodeURIComponent(m[1]) + '/' + m[2];
+  return null;
+}
+
 /* WMS-GetMap-URL für genau eine 256-px-Kachel in EPSG:3857. */
 function dtkTileUrl(z, x, y) {
   var origin = 20037508.342789244; // halber Erdumfang in Web-Mercator-Metern
@@ -140,7 +264,7 @@ function swipeClipRect(nw, se, ratio) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { haversineM: haversineM, computeStats: computeStats, shouldAcceptPoint: shouldAcceptPoint, buildGpx: buildGpx, escapeXml: escapeXml, tilesForArea: tilesForArea, dtkTileUrl: dtkTileUrl, tileKey: tileKey, OFFLINE: OFFLINE, clampRatio: clampRatio, swipeClipRect: swipeClipRect };
+  module.exports = { haversineM: haversineM, computeStats: computeStats, shouldAcceptPoint: shouldAcceptPoint, buildGpx: buildGpx, escapeXml: escapeXml, tilesForArea: tilesForArea, dtkTileUrl: dtkTileUrl, tileKey: tileKey, OFFLINE: OFFLINE, clampRatio: clampRatio, swipeClipRect: swipeClipRect, VECTOR_OFFLINE: VECTOR_OFFLINE, vectorOfflineItems: vectorOfflineItems, vectorKeyForUrl: vectorKeyForUrl, lineLengthM: lineLengthM, polygonAreaM2: polygonAreaM2, buildKml: buildKml };
 }
 
 /* ---------- Browser-App ---------- */
@@ -199,10 +323,19 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
         maxZoom: 20, attribution: LDBV_ATTR
       });
       if (key === 'webvektor' && typeof L.maplibreGL === 'function') {
+        ensureVectorProtocol();
         return L.maplibreGL({
-          style: 'https://vtod1.bayernwolke.de/styles/by_style_standard.json',
+          // Eigenes Protokoll: Style/Kacheln/Sprites/Glyphen kommen
+          // cache-first aus dem Offline-Speicher, sonst aus dem Netz.
+          style: 'gpxoffline://' + VECTOR_OFFLINE.styleUrl,
           attribution: LDBV_ATTR,
-          interactive: false
+          interactive: false,
+          transformRequest: function (url) {
+            if (url.indexOf(VECTOR_OFFLINE.base) === 0) {
+              return { url: 'gpxoffline://' + url };
+            }
+            return { url: url };
+          }
         });
       }
       return null;
@@ -211,6 +344,59 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       return makeBasemap(key) || L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: OSM_ATTR });
     }
     var basemaps = { dtk25: null }; // nur für Offline-Redraw, siehe unten
+
+    /* ----- MapLibre-Größe korrigieren -----
+       Das leaflet-maplibre-gl-Plugin reagiert auf Leaflets resize-Event
+       nur mit einem Canvas-Transform (_transitionEnd), ohne Container-
+       Größe und -Position neu zu setzen. Nach Vollbild-Umschalten,
+       Kartenvergleich oder Drehen blieb das Vektor-Canvas dadurch
+       versetzt und abgeschnitten stehen (leere Fläche oben/links).
+       Deshalb nach jeder Größenänderung gezielt nachziehen: Plugin-
+       _update (setzt Containergröße/-position und ruft gl._resize),
+       danach gl.resize() und den stehen gebliebenen Canvas-Transform
+       zurücksetzen (im Ruhezustand ist er wirkungslos, Zoom-Animationen
+       setzen ihn selbst neu). */
+    function fixVectorLayer(layer) {
+      if (!layer || typeof layer.getMaplibreMap !== 'function') return;
+      var gl = null;
+      try { gl = layer.getMaplibreMap(); } catch (e) { /* Ebene noch nicht bereit */ }
+      if (!gl) return;
+      if (typeof layer._update === 'function') layer._update();
+      if (typeof gl.resize === 'function') gl.resize();
+      var canvas = null;
+      try { canvas = typeof layer.getCanvas === 'function' ? layer.getCanvas() : null; } catch (e) { /* ignorieren */ }
+      if (canvas && canvas.style) canvas.style.transform = '';
+      if (typeof gl.triggerRepaint === 'function') gl.triggerRepaint();
+    }
+    function fixVectorLayers() {
+      fixVectorLayer(currentBase);
+      if (typeof compare !== 'undefined' && compare) fixVectorLayer(compare.base2);
+      if (typeof swipe !== 'undefined' && swipe) {
+        fixVectorLayer(swipe.left);
+        fixVectorLayer(swipe.right);
+      }
+    }
+    var vectorFixTimer = null;
+    function scheduleVectorFix() {
+      // Nach dem Plugin-eigenen resize-Handler laufen (rAF + kurzer Timer,
+      // damit auch Safari-Toolbar-/Fullscreen-Übergänge durch sind).
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(function () { fixVectorLayers(); });
+      }
+      if (vectorFixTimer) clearTimeout(vectorFixTimer);
+      vectorFixTimer = setTimeout(fixVectorLayers, 120);
+    }
+    function refreshMapSize() {
+      map.invalidateSize();
+      if (typeof compare !== 'undefined' && compare && compare.map2 && compare.active) {
+        compare.map2.invalidateSize();
+      }
+      scheduleVectorFix();
+      if (typeof updateSwipeClip === 'function') {
+        setTimeout(updateSwipeClip, 130);
+      }
+    }
+    map.on('resize', scheduleVectorFix);
 
     var currentBase = null;
     var currentBaseKey = 'dop20c';
@@ -236,6 +422,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       currentBase.addTo(map);
       if (compare.active) el['compare-1'].value = key;
       bringOverlaysToFront();
+      scheduleVectorFix(); // Vektor-Canvas an aktuelle Kartengröße anpassen
     }
 
     var trackGroup = L.layerGroup().addTo(map);   // laufende Aufzeichnung
@@ -259,13 +446,15 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
     function openDb() {
       if (!dbPromise) {
         dbPromise = new Promise(function (resolve, reject) {
-          var req = indexedDB.open('gpx-tracker', 2);
+          var req = indexedDB.open('gpx-tracker', 4);
           req.onupgradeneeded = function () {
             var db = req.result;
             if (!db.objectStoreNames.contains('tracks')) db.createObjectStore('tracks', { keyPath: 'id' });
             if (!db.objectStoreNames.contains('session')) db.createObjectStore('session', { keyPath: 'key' });
             if (!db.objectStoreNames.contains('tiles')) db.createObjectStore('tiles', { keyPath: 'key' });
             if (!db.objectStoreNames.contains('offline')) db.createObjectStore('offline', { keyPath: 'key' });
+            if (!db.objectStoreNames.contains('vectortiles')) db.createObjectStore('vectortiles', { keyPath: 'key' });
+            if (!db.objectStoreNames.contains('drawings')) db.createObjectStore('drawings', { keyPath: 'id' });
           };
           req.onsuccess = function () { resolve(req.result); };
           req.onerror = function () { reject(req.error); };
@@ -313,8 +502,12 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
      'btn-exit-fullscreen', 'btn-offline', 'offline-panel', 'btn-close-offline',
      'offline-info', 'offline-progress-wrap', 'offline-progress', 'offline-progress-text',
      'btn-offline-download', 'btn-offline-cancel', 'btn-offline-delete',
+     'offline-vector-info', 'btn-offline-vector-download', 'btn-offline-vector-delete',
      'btn-swipe', 'btn-compare', 'swipe-bar', 'compare-bar', 'swipe-left',
-     'swipe-right', 'compare-1', 'compare-2', 'swipe-divider', 'map2'].forEach(function (id) {
+     'swipe-right', 'compare-1', 'compare-2', 'swipe-divider', 'map2',
+     'btn-draw', 'draw-bar', 'draw-type', 'btn-draw-undo', 'btn-draw-finish',
+     'btn-draw-cancel', 'draw-hint', 'btn-drawings', 'drawings-panel',
+     'btn-close-drawings', 'drawings-list', 'drawings-empty'].forEach(function (id) {
       el[id] = document.getElementById(id);
     });
 
@@ -774,7 +967,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
         });
         setBasemap(el['swipe-left'].value);
       }
-      setTimeout(function () { map.invalidateSize(); updateSwipeClip(); }, 60);
+      setTimeout(refreshMapSize, 60);
     }
 
     el['btn-swipe'].addEventListener('click', function () { setSwipe(!swipe.active); });
@@ -820,6 +1013,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       compare.map2 = L.map('map2', { zoomControl: false, maxZoom: 20 })
         .setView(map.getCenter(), map.getZoom());
       compare.map2.attributionControl.setPrefix(false);
+      compare.map2.on('resize', scheduleVectorFix);
       compare.map2.addControl(new GpsControl());
       compare.trackGroup2 = L.layerGroup().addTo(compare.map2);
       function sync(from, to) {
@@ -842,6 +1036,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       compare.base2 = makeBasemapOrOsm(key);
       if (key === 'dtk25') basemaps.dtk25 = compare.base2;
       compare.base2.addTo(compare.map2);
+      scheduleVectorFix();
       if (compare.trackGroup2) {
         compare.trackGroup2.eachLayer(function (l) { if (l.bringToFront) l.bringToFront(); });
       }
@@ -866,12 +1061,12 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
         }
       }
       setTimeout(function () {
-        map.invalidateSize();
+        refreshMapSize();
         if (compare.map2) {
           compare.map2.invalidateSize();
           if (on) compare.map2.setView(map.getCenter(), map.getZoom(), { animate: false });
+          scheduleVectorFix();
         }
-        updateSwipeClip();
       }, 60);
     }
 
@@ -880,9 +1075,9 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
     el['compare-2'].addEventListener('change', function () {
       if (compare.active) setCompareBase2(el['compare-2'].value);
     });
-    window.addEventListener('resize', function () {
-      if (compare.map2 && compare.active) compare.map2.invalidateSize();
-      updateSwipeClip();
+    window.addEventListener('resize', refreshMapSize);
+    window.addEventListener('orientationchange', function () {
+      setTimeout(refreshMapSize, 250); // Safari meldet neue Größe verzögert
     });
 
     /* ----- Vollbildmodus -----
@@ -901,11 +1096,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       if (!on && document.fullscreenElement && document.exitFullscreen) {
         document.exitFullscreen().catch(function () { /* ignorieren */ });
       }
-      setTimeout(function () {
-        map.invalidateSize();
-        if (compare.map2 && compare.active) compare.map2.invalidateSize();
-        updateSwipeClip();
-      }, 60);
+      setTimeout(refreshMapSize, 60);
     }
     el['btn-fullscreen'].addEventListener('click', function () { setFullscreen(true); });
     el['btn-exit-fullscreen'].addEventListener('click', function () { setFullscreen(false); });
@@ -915,51 +1106,110 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       }
     });
 
-    /* ----- Offline-Gebiet (DTK25) -----
-       Ein Gebiet von 10×10 km um die Kartenmitte, Zoom 12–17.
-       Logik: Erneutes Speichern lädt nur fehlende Kacheln nach (Resume);
-       erst nach erfolgreichem Durchlauf werden Kacheln eines alten,
-       verschobenen Gebiets gelöscht, sodass nie ein halb ersetztes
-       Gebiet zurückbleibt. Abbrechen behält alles bis dahin Geladene. */
-    var offlineState = { running: false, cancel: false };
+    /* ----- Offline-Gebiete (DTK25 + Webkarte Vektor) -----
+       Je ein Gebiet von 10×10 km um die Kartenmitte, getrennte Stores,
+       damit sich die Pakete nicht gegenseitig löschen. Logik: Erneutes
+       Speichern lädt nur Fehlendes nach (Resume); erst nach erfolgreichem
+       Durchlauf werden Kacheln eines alten, verschobenen Gebiets
+       gelöscht. Abbrechen behält alles bis dahin Geladene. */
+    var offlineState = { running: false, cancel: false, kind: null };
 
     function fmtMB(bytes) {
       return (bytes / 1048576).toLocaleString('de-DE', { maximumFractionDigits: 0 }) + ' MB';
     }
 
-    function refreshOfflineInfo() {
-      return Promise.all([
-        dbGet('offline', 'dtk25-area').catch(function () { return null; }),
-        dbAll('tiles').catch(function () { return []; })
-      ]).then(function (res) {
-        var meta = res[0], tiles = res[1];
-        var bytes = tiles.reduce(function (sum, t) { return sum + (t.size || 0); }, 0);
-        var text;
-        if (meta && tiles.length) {
-          text = 'Gespeichert: DTK25, 10 × 10 km um ' +
-            meta.lat.toFixed(4).replace('.', ',') + ', ' + meta.lng.toFixed(4).replace('.', ',') +
-            ' vom ' + new Date(meta.savedAt).toLocaleString('de-DE') + ' – ' +
-            tiles.length.toLocaleString('de-DE') + ' von ' + meta.totalTiles.toLocaleString('de-DE') +
-            ' Kacheln, ca. ' + fmtMB(bytes) + ' auf diesem Gerät.';
-          if (tiles.length < meta.totalTiles) {
-            text += ' Es fehlen noch Kacheln – „Gebiet offline speichern“ lädt nur die fehlenden nach.';
+    /* MapLibre-Protokoll: Vektor-Ressourcen cache-first aus IndexedDB. */
+    var vectorProtocolReady = false;
+    function ensureVectorProtocol() {
+      if (vectorProtocolReady) return;
+      if (typeof maplibregl === 'undefined' || typeof maplibregl.addProtocol !== 'function') return;
+      vectorProtocolReady = true;
+      maplibregl.addProtocol('gpxoffline', function (params, abortController) {
+        var original = params.url.replace(/^gpxoffline:\/\//, '');
+        var key = vectorKeyForUrl(original);
+        function toData(blob) {
+          if (/\.json($|\?)/.test(original)) {
+            return blob.text().then(function (text) { return { data: JSON.parse(text) }; });
           }
-        } else {
-          text = 'Noch kein Gebiet gespeichert. Karte auf das gewünschte Gebiet schieben, dann unten speichern. ' +
-            'Die DTK25 ist danach dort ohne Netz verfügbar (Zoom 12–17).';
+          return blob.arrayBuffer().then(function (buf) { return { data: buf }; });
         }
-        if (navigator.storage && navigator.storage.estimate) {
-          return navigator.storage.estimate().then(function (est) {
-            if (est && est.quota) {
-              text += ' Speicher insgesamt: ca. ' + fmtMB(est.usage || 0) + ' von ' + fmtMB(est.quota) + ' belegt.';
-            }
-            el['offline-info'].textContent = text;
-            el['btn-offline-delete'].hidden = !(meta && tiles.length);
-          }).catch(function () { el['offline-info'].textContent = text; });
+        function fromNetwork() {
+          return fetch(original, abortController ? { signal: abortController.signal } : undefined)
+            .then(function (res) {
+              if (!res.ok) throw new Error('HTTP ' + res.status + ' für ' + original);
+              return res.blob();
+            }).then(toData);
         }
-        el['offline-info'].textContent = text;
-        el['btn-offline-delete'].hidden = !(meta && tiles.length);
+        if (!key) return fromNetwork();
+        return dbGet('vectortiles', key).then(function (rec) {
+          if (rec && rec.blob) return toData(rec.blob);
+          return fromNetwork();
+        }).catch(function (err) {
+          if (err && err.name === 'AbortError') throw err;
+          return fromNetwork();
+        });
       });
+    }
+
+    var OFFLINE_KINDS = {
+      dtk25: {
+        label: 'DTK25', store: 'tiles', metaKey: 'dtk25-area',
+        infoId: 'offline-info', downloadId: 'btn-offline-download', deleteId: 'btn-offline-delete',
+        zoomText: 'Zoom 12–17',
+        items: function (center) {
+          return tilesForArea(center.lat, center.lng, OFFLINE.sizeM, OFFLINE.minZoom, OFFLINE.maxZoom)
+            .map(function (t) { return { key: tileKey(t), url: dtkTileUrl(t.z, t.x, t.y) }; });
+        },
+        estimateBytes: function (items) { return items.length * OFFLINE.avgTileBytes; },
+        validate: function (blob) {
+          return blob && blob.size > 0 && (!blob.type || blob.type.indexOf('image') === 0);
+        },
+        onDone: function () {
+          if (basemaps.dtk25 && map.hasLayer(basemaps.dtk25)) basemaps.dtk25.redraw();
+        }
+      },
+      webvektor: {
+        label: 'Webkarte Vektor', store: 'vectortiles', metaKey: 'webvektor-area',
+        infoId: 'offline-vector-info', downloadId: 'btn-offline-vector-download', deleteId: 'btn-offline-vector-delete',
+        zoomText: 'Zoom 10–15 inkl. Schriften und Symbole',
+        items: function (center) { return vectorOfflineItems(center.lat, center.lng); },
+        estimateBytes: function (items) { return items.length * VECTOR_OFFLINE.avgTileBytes; },
+        validate: function (blob) { return blob && blob.size > 0; },
+        onDone: function () {
+          // Vektorebene neu aufbauen, damit sie aus dem Speicher lädt
+          if (currentBaseKey === 'webvektor' && !swipe.active) setBasemap('webvektor');
+          if (compare.active && el['compare-2'].value === 'webvektor') setCompareBase2('webvektor');
+        }
+      }
+    };
+
+    function refreshOfflineInfo() {
+      var jobs = Object.keys(OFFLINE_KINDS).map(function (kind) {
+        var cfg = OFFLINE_KINDS[kind];
+        return Promise.all([
+          dbGet('offline', cfg.metaKey).catch(function () { return null; }),
+          dbAll(cfg.store).catch(function () { return []; })
+        ]).then(function (res) {
+          var meta = res[0], tiles = res[1];
+          var bytes = tiles.reduce(function (sum, t) { return sum + (t.size || 0); }, 0);
+          var text;
+          if (meta && tiles.length) {
+            text = 'Gespeichert: ' + cfg.label + ', 10 × 10 km um ' +
+              meta.lat.toFixed(4).replace('.', ',') + ', ' + meta.lng.toFixed(4).replace('.', ',') +
+              ' vom ' + new Date(meta.savedAt).toLocaleString('de-DE') + ' – ' +
+              tiles.length.toLocaleString('de-DE') + ' von ' + meta.totalTiles.toLocaleString('de-DE') +
+              ' Dateien, ca. ' + fmtMB(bytes) + ' auf diesem Gerät.';
+            if (tiles.length < meta.totalTiles) {
+              text += ' Es fehlen noch Dateien – erneut speichern lädt nur die fehlenden nach.';
+            }
+          } else {
+            text = 'Noch kein ' + cfg.label + '-Gebiet gespeichert. Karte auf das gewünschte Gebiet schieben, dann unten speichern (' + cfg.zoomText + ').';
+          }
+          el[cfg.infoId].textContent = text;
+          el[cfg.deleteId].hidden = !(meta && tiles.length);
+        });
+      });
+      return Promise.all(jobs);
     }
 
     function setOfflineProgress(done, total, failed) {
@@ -967,26 +1217,28 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       el['offline-progress'].max = total;
       el['offline-progress'].value = done;
       el['offline-progress-text'].textContent =
-        done.toLocaleString('de-DE') + ' von ' + total.toLocaleString('de-DE') + ' Kacheln' +
+        done.toLocaleString('de-DE') + ' von ' + total.toLocaleString('de-DE') + ' Dateien' +
         (total ? ' (' + Math.round(done / total * 100) + ' %)' : '') +
         (failed ? ' – ' + failed.toLocaleString('de-DE') + ' fehlgeschlagen' : '');
     }
 
-    function downloadOfflineArea() {
+    function downloadOfflineArea(kind) {
       if (offlineState.running) return;
+      var cfg = OFFLINE_KINDS[kind];
       var center = map.getCenter();
-      var tiles = tilesForArea(center.lat, center.lng, OFFLINE.sizeM, OFFLINE.minZoom, OFFLINE.maxZoom);
-      var estMB = Math.round(tiles.length * OFFLINE.avgTileBytes / 1048576);
+      var items = cfg.items(center);
+      var estMB = Math.round(cfg.estimateBytes(items) / 1048576);
       var ok = window.confirm(
-        'DTK25 für 10 × 10 km um die aktuelle Kartenmitte offline speichern?\n\n' +
-        tiles.length.toLocaleString('de-DE') + ' Kacheln (Zoom ' + OFFLINE.minZoom + '–' + OFFLINE.maxZoom +
+        cfg.label + ' für 10 × 10 km um die aktuelle Kartenmitte offline speichern?\n\n' +
+        items.length.toLocaleString('de-DE') + ' Dateien (' + cfg.zoomText +
         '), geschätzt ca. ' + estMB + ' MB. Am besten im WLAN laden. ' +
-        'Bereits vorhandene Kacheln werden übersprungen; ein früheres Gebiet wird danach ersetzt.');
+        'Bereits Vorhandenes wird übersprungen; ein früheres ' + cfg.label + '-Gebiet wird danach ersetzt.');
       if (!ok) return;
 
       offlineState.running = true;
       offlineState.cancel = false;
-      el['btn-offline-download'].disabled = true;
+      offlineState.kind = kind;
+      el[cfg.downloadId].disabled = true;
       el['btn-offline-cancel'].hidden = false;
       el['offline-panel'].hidden = false;
       if (navigator.storage && navigator.storage.persist) {
@@ -994,39 +1246,36 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       }
 
       var meta = {
-        key: 'dtk25-area', lat: center.lat, lng: center.lng,
-        sizeM: OFFLINE.sizeM, minZoom: OFFLINE.minZoom, maxZoom: OFFLINE.maxZoom,
-        totalTiles: tiles.length, savedAt: Date.now()
+        key: cfg.metaKey, lat: center.lat, lng: center.lng,
+        sizeM: 10000, totalTiles: items.length, savedAt: Date.now()
       };
 
-      dbKeys('tiles').catch(function () { return []; }).then(function (existingKeys) {
+      dbKeys(cfg.store).catch(function () { return []; }).then(function (existingKeys) {
         var existing = {};
         (existingKeys || []).forEach(function (k) { existing[k] = true; });
         var wanted = {};
-        tiles.forEach(function (t) { wanted[tileKey(t)] = true; });
-        var queue = tiles.filter(function (t) { return !existing[tileKey(t)]; });
-        var done = tiles.length - queue.length;
+        items.forEach(function (t) { wanted[t.key] = true; });
+        var queue = items.filter(function (t) { return !existing[t.key]; });
+        var done = items.length - queue.length;
         var failed = 0;
         var idx = 0;
-        setOfflineProgress(done, tiles.length, 0);
+        setOfflineProgress(done, items.length, 0);
         return dbPut('offline', meta).catch(function () {}).then(function () {
           function worker() {
             if (offlineState.cancel || idx >= queue.length) return Promise.resolve();
             var t = queue[idx++];
-            return fetch(dtkTileUrl(t.z, t.x, t.y)).then(function (res) {
+            return fetch(t.url).then(function (res) {
               if (!res.ok) throw new Error('HTTP ' + res.status);
               return res.blob();
             }).then(function (blob) {
-              if (!blob || blob.size === 0 || (blob.type && blob.type.indexOf('image') !== 0)) {
-                throw new Error('kein Bild');
-              }
-              return dbPut('tiles', { key: tileKey(t), blob: blob, size: blob.size, savedAt: Date.now() });
+              if (!cfg.validate(blob)) throw new Error('ungültige Datei');
+              return dbPut(cfg.store, { key: t.key, blob: blob, size: blob.size, savedAt: Date.now() });
             }).then(function () {
               done++;
             }).catch(function () {
               failed++; done++;
             }).then(function () {
-              setOfflineProgress(done, tiles.length, failed);
+              setOfflineProgress(done, items.length, failed);
               return worker();
             });
           }
@@ -1036,22 +1285,22 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
             var cancelled = offlineState.cancel;
             var prune = Promise.resolve();
             if (!cancelled) {
-              // Altes Gebiet ersetzen: Kacheln außerhalb des neuen Gebiets löschen.
               var stale = (existingKeys || []).filter(function (k) { return !wanted[k]; });
               prune = stale.reduce(function (p, k) {
-                return p.then(function () { return dbDel('tiles', k).catch(function () {}); });
+                return p.then(function () { return dbDel(cfg.store, k).catch(function () {}); });
               }, Promise.resolve());
             }
             return prune.then(function () {
               offlineState.running = false;
-              el['btn-offline-download'].disabled = false;
+              offlineState.kind = null;
+              el[cfg.downloadId].disabled = false;
               el['btn-offline-cancel'].hidden = true;
-              if (basemaps.dtk25 && map.hasLayer(basemaps.dtk25)) basemaps.dtk25.redraw();
+              cfg.onDone();
               var msg = cancelled
-                ? 'Download abgebrochen. ' + (done - failed).toLocaleString('de-DE') + ' Kacheln sind gespeichert; erneutes Speichern lädt nur den Rest nach.'
+                ? 'Download abgebrochen. ' + (done - failed).toLocaleString('de-DE') + ' Dateien sind gespeichert; erneutes Speichern lädt nur den Rest nach.'
                 : failed
-                  ? 'Fertig, aber ' + failed.toLocaleString('de-DE') + ' Kacheln fehlen (Netzfehler). Einfach erneut „Gebiet offline speichern“ tippen – es wird nur das Fehlende nachgeladen.'
-                  : 'Offline-Gebiet vollständig gespeichert. Die DTK25 funktioniert hier jetzt auch ohne Netz.';
+                  ? 'Fertig, aber ' + failed.toLocaleString('de-DE') + ' Dateien fehlen (Netzfehler). Einfach erneut speichern – es wird nur das Fehlende nachgeladen.'
+                  : cfg.label + '-Offline-Gebiet vollständig gespeichert. Die Karte funktioniert hier jetzt auch ohne Netz.';
               showMessage(msg, 10000);
               return refreshOfflineInfo();
             });
@@ -1059,7 +1308,8 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
         });
       }).catch(function () {
         offlineState.running = false;
-        el['btn-offline-download'].disabled = false;
+        offlineState.kind = null;
+        el[cfg.downloadId].disabled = false;
         el['btn-offline-cancel'].hidden = true;
         showMessage('Das Offline-Gebiet konnte nicht gespeichert werden (lokaler Speicher nicht verfügbar oder voll).', 10000);
       });
@@ -1070,16 +1320,197 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       refreshOfflineInfo();
     });
     el['btn-close-offline'].addEventListener('click', function () { el['offline-panel'].hidden = true; });
-    el['btn-offline-download'].addEventListener('click', downloadOfflineArea);
+    el['btn-offline-download'].addEventListener('click', function () { downloadOfflineArea('dtk25'); });
+    el['btn-offline-vector-download'].addEventListener('click', function () { downloadOfflineArea('webvektor'); });
     el['btn-offline-cancel'].addEventListener('click', function () { offlineState.cancel = true; });
-    el['btn-offline-delete'].addEventListener('click', function () {
-      if (!window.confirm('Gespeichertes Offline-Gebiet wirklich löschen? Die DTK25 braucht dort dann wieder Netz.')) return;
-      Promise.all([dbClear('tiles'), dbDel('offline', 'dtk25-area')]).then(function () {
-        if (basemaps.dtk25 && map.hasLayer(basemaps.dtk25)) basemaps.dtk25.redraw();
-        showMessage('Offline-Gebiet gelöscht.', 5000);
-        refreshOfflineInfo();
-      }).catch(function () { showMessage('Löschen fehlgeschlagen.', 5000); });
+    Object.keys(OFFLINE_KINDS).forEach(function (kind) {
+      var cfg = OFFLINE_KINDS[kind];
+      el[cfg.deleteId].addEventListener('click', function () {
+        if (!window.confirm('Gespeichertes ' + cfg.label + '-Gebiet wirklich löschen? Die Karte braucht dort dann wieder Netz.')) return;
+        Promise.all([dbClear(cfg.store), dbDel('offline', cfg.metaKey)]).then(function () {
+          cfg.onDone();
+          showMessage(cfg.label + '-Offline-Gebiet gelöscht.', 5000);
+          refreshOfflineInfo();
+        }).catch(function () { showMessage('Löschen fehlgeschlagen.', 5000); });
+      });
     });
+
+
+    /* ----- Zeichnen + KML-Export -----
+       Linie, Fläche oder Punkt per Tipp auf die Karte setzen, lokal
+       speichern und als KML-Datei exportieren/teilen. */
+    var draw = { active: false, type: 'line', points: [] };
+    var drawGroup = L.layerGroup().addTo(map);
+    var viewedDrawingGroup = L.layerGroup().addTo(map);
+
+    function drawMeasureText(type, points) {
+      if (type === 'line' && points.length > 1) {
+        return 'Länge: ' + (lineLengthM(points) / 1000).toLocaleString('de-DE', { maximumFractionDigits: 3 }) + ' km';
+      }
+      if (type === 'polygon' && points.length > 2) {
+        return 'Fläche: ' + (polygonAreaM2(points) / 10000).toLocaleString('de-DE', { maximumFractionDigits: 3 }) + ' ha';
+      }
+      return points.length + (points.length === 1 ? ' Punkt' : ' Punkte');
+    }
+
+    function renderDrawPreview() {
+      drawGroup.clearLayers();
+      var latlngs = draw.points.map(function (p) { return [p.lat, p.lng]; });
+      if (draw.type === 'polygon' && latlngs.length > 2) {
+        L.polygon(latlngs, { color: '#dc2626', weight: 3, fillColor: '#dc2626', fillOpacity: 0.25 }).addTo(drawGroup);
+      } else if (latlngs.length > 1) {
+        L.polyline(latlngs, { color: '#dc2626', weight: 4 }).addTo(drawGroup);
+      }
+      latlngs.forEach(function (ll) {
+        L.circleMarker(ll, { radius: 6, color: '#fff', weight: 2, fillColor: '#dc2626', fillOpacity: 1 }).addTo(drawGroup);
+      });
+      el['draw-hint'].textContent = draw.points.length
+        ? drawMeasureText(draw.type, draw.points) + ' – weiter tippen oder „Fertig“'
+        : 'Auf die Karte tippen setzt Punkte';
+    }
+
+    function setDrawMode(on) {
+      draw.active = on;
+      el['btn-draw'].setAttribute('aria-pressed', on ? 'true' : 'false');
+      el['draw-bar'].hidden = !on;
+      if (map.doubleClickZoom) {
+        if (on) map.doubleClickZoom.disable(); else map.doubleClickZoom.enable();
+      }
+      if (on) {
+        draw.type = el['draw-type'].value;
+        draw.points = [];
+        renderDrawPreview();
+      } else {
+        draw.points = [];
+        drawGroup.clearLayers();
+      }
+    }
+
+    map.on('click', function (e) {
+      if (!draw.active) return;
+      if (draw.type === 'point') draw.points = [{ lat: e.latlng.lat, lng: e.latlng.lng }];
+      else draw.points.push({ lat: e.latlng.lat, lng: e.latlng.lng });
+      renderDrawPreview();
+    });
+
+    el['btn-draw'].addEventListener('click', function () { setDrawMode(!draw.active); });
+    el['draw-type'].addEventListener('change', function () {
+      draw.type = el['draw-type'].value;
+      draw.points = [];
+      renderDrawPreview();
+    });
+    el['btn-draw-undo'].addEventListener('click', function () {
+      draw.points.pop();
+      renderDrawPreview();
+    });
+    el['btn-draw-cancel'].addEventListener('click', function () { setDrawMode(false); });
+
+    function exportKml(drawing) {
+      var blob = new Blob([buildKml(drawing)], { type: 'application/vnd.google-earth.kml+xml' });
+      var filename = (drawing.name || 'Zeichnung').replace(/[\\/:*?"<>|]+/g, '-').trim() + '.kml';
+      if (navigator.canShare && typeof File !== 'undefined') {
+        var file = new File([blob], filename, { type: blob.type });
+        if (navigator.canShare({ files: [file] })) {
+          navigator.share({ files: [file], title: filename }).catch(function () { /* abgebrochen */ });
+          return;
+        }
+      }
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    }
+
+    el['btn-draw-finish'].addEventListener('click', function () {
+      var min = draw.type === 'point' ? 1 : draw.type === 'polygon' ? 3 : 2;
+      if (draw.points.length < min) {
+        showMessage('Bitte erst mindestens ' + min + ' Punkt' + (min > 1 ? 'e' : '') + ' auf der Karte setzen.', 6000);
+        return;
+      }
+      var label = draw.type === 'line' ? 'Linie' : draw.type === 'polygon' ? 'Fläche' : 'Punkt';
+      var suggestion = label + ' ' + new Date().toLocaleDateString('de-DE');
+      var name = window.prompt('Name der Zeichnung (' + drawMeasureText(draw.type, draw.points) + '):', suggestion);
+      if (name === null) return;
+      var drawing = {
+        id: 'd' + Date.now(),
+        name: name.trim() || suggestion,
+        type: draw.type,
+        points: draw.points.slice(),
+        createdAt: new Date().toISOString()
+      };
+      dbPut('drawings', drawing).then(function () {
+        setDrawMode(false);
+        showDrawing(drawing);
+        showMessage('Zeichnung „' + drawing.name + '“ gespeichert (' + drawMeasureText(drawing.type, drawing.points) + '). KML-Export startet …', 8000);
+        exportKml(drawing);
+      }).catch(function () {
+        showMessage('Zeichnung konnte nicht gespeichert werden.', 6000);
+      });
+    });
+
+    function showDrawing(drawing) {
+      viewedDrawingGroup.clearLayers();
+      var latlngs = drawing.points.map(function (p) { return [p.lat, p.lng]; });
+      var layer;
+      if (drawing.type === 'polygon') {
+        layer = L.polygon(latlngs, { color: '#dc2626', weight: 3, fillColor: '#dc2626', fillOpacity: 0.25 });
+      } else if (drawing.type === 'point') {
+        layer = L.marker(latlngs[0]);
+      } else {
+        layer = L.polyline(latlngs, { color: '#dc2626', weight: 4 });
+      }
+      layer.addTo(viewedDrawingGroup);
+      if (layer.getBounds) map.fitBounds(layer.getBounds().pad(0.2));
+      else map.setView(latlngs[0], Math.max(map.getZoom(), 16));
+    }
+
+    function renderDrawings() {
+      return dbAll('drawings').catch(function () { return []; }).then(function (drawings) {
+        drawings.sort(function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); });
+        el['drawings-empty'].hidden = drawings.length > 0;
+        el['drawings-list'].innerHTML = '';
+        drawings.forEach(function (drawing) {
+          var li = document.createElement('li');
+          var name = document.createElement('div');
+          name.className = 'tour-name';
+          name.textContent = drawing.name;
+          var meta = document.createElement('div');
+          meta.className = 'tour-meta';
+          var label = drawing.type === 'line' ? 'Linie' : drawing.type === 'polygon' ? 'Fläche' : 'Punkt';
+          meta.textContent = label + ' · ' + drawMeasureText(drawing.type, drawing.points) + ' · ' +
+            new Date(drawing.createdAt).toLocaleString('de-DE');
+          var actions = document.createElement('div');
+          actions.className = 'tour-actions';
+          [['Ansehen', function () { el['drawings-panel'].hidden = true; showDrawing(drawing); }],
+           ['KML-Export', function () { exportKml(drawing); }],
+           ['Löschen', function () {
+             if (!window.confirm('Zeichnung „' + drawing.name + '“ wirklich löschen?')) return;
+             dbDel('drawings', drawing.id).then(renderDrawings);
+           }]].forEach(function (pair) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.textContent = pair[0];
+            b.addEventListener('click', pair[1]);
+            actions.appendChild(b);
+          });
+          li.appendChild(name);
+          li.appendChild(meta);
+          li.appendChild(actions);
+          el['drawings-list'].appendChild(li);
+        });
+      });
+    }
+
+    el['btn-drawings'].addEventListener('click', function () {
+      el['drawings-panel'].hidden = false;
+      renderDrawings();
+    });
+    el['btn-close-drawings'].addEventListener('click', function () { el['drawings-panel'].hidden = true; });
+
 
     /* ----- Start ----- */
     var savedBase = null;

@@ -68,7 +68,8 @@ body.fullscreen .compare-bar { top: calc(8px + env(safe-area-inset-top)); right:
   pointer-events: none;
 }
 button[aria-pressed="true"]#btn-swipe,
-button[aria-pressed="true"]#btn-compare {
+button[aria-pressed="true"]#btn-compare,
+button[aria-pressed="true"]#btn-draw {
   background: #14532d; border-color: #14532d; color: #fff;
 }
 
@@ -95,6 +96,10 @@ button[aria-pressed="true"]#btn-compare {
   font-size: 13.5px; line-height: 1.4;
 }
 .leaflet-container { background: #dfe8dd; }
+/* MapLibre-Vektorebene: Container wird vom Plugin per Transform in der
+   Kachelebene positioniert; Canvas muss bündig darin liegen. */
+.leaflet-gl-layer { position: absolute; left: 0; top: 0; }
+.leaflet-gl-layer .maplibregl-canvas { position: absolute; left: 0; top: 0; }
 
 #panel {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 1000;
@@ -124,7 +129,7 @@ button.primary { background: #15803d; border-color: #166534; color: #fff; }
 button.danger { background: #fff1f2; border-color: #fda4af; color: #9f1239; }
 .hint { margin: 8px 2px 0; font-size: 12.5px; line-height: 1.4; color: #526152; }
 
-#tours-panel, #offline-panel {
+#tours-panel, #offline-panel, #drawings-panel {
   position: fixed; z-index: 1200; inset: auto 0 0 0; max-height: 78dvh; overflow: auto;
   background: #fff; border-top: 1px solid #cfd8cf; border-radius: 18px 18px 0 0;
   padding: 14px calc(14px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left));
@@ -132,8 +137,8 @@ button.danger { background: #fff1f2; border-color: #fda4af; color: #9f1239; }
 }
 .tours-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .tours-head h2 { margin: 0; font-size: 19px; color: #14261a; }
-#tours-list { list-style: none; margin: 10px 0 0; padding: 0; }
-#tours-list li { border-top: 1px solid #e3eae3; padding: 12px 0; }
+#tours-list, #drawings-list { list-style: none; margin: 10px 0 0; padding: 0; }
+#tours-list li, #drawings-list li { border-top: 1px solid #e3eae3; padding: 12px 0; }
 .tour-name { font-weight: 700; font-size: 16px; color: #14261a; }
 .tour-meta { font-size: 13.5px; color: #526152; margin: 3px 0 8px; line-height: 1.45; }
 .tour-actions { display: flex; gap: 8px; flex-wrap: wrap; }

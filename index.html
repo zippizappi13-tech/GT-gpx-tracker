@@ -104,9 +104,25 @@
     <button id="btn-offline" type="button">⬇ Gebiet offline speichern</button>
     <button id="btn-swipe" type="button" aria-pressed="false">↔ Wischvergleich</button>
     <button id="btn-compare" type="button" aria-pressed="false">▦ Kartenvergleich</button>
+    <button id="btn-draw" type="button" aria-pressed="false">✏ Zeichnen</button>
+    <button id="btn-drawings" type="button">Zeichnungen</button>
   </div>
   <p class="hint">Hinweis: Bei gesperrtem Bildschirm pausiert die Aufzeichnung (Web-App-Grenze). Die App versucht, den Bildschirm während der Aufzeichnung wach zu halten.</p>
 </section>
+
+<div id="draw-bar" class="compare-bar" hidden>
+  <label>Art
+    <select id="draw-type" aria-label="Zeichenart wählen">
+      <option value="line" selected>Linie</option>
+      <option value="polygon">Fläche</option>
+      <option value="point">Punkt</option>
+    </select>
+  </label>
+  <button id="btn-draw-undo" type="button">↩ Punkt zurück</button>
+  <button id="btn-draw-finish" class="primary" type="button">✓ Fertig</button>
+  <button id="btn-draw-cancel" type="button">Abbrechen</button>
+  <span class="compare-hint" id="draw-hint">Auf die Karte tippen setzt Punkte</span>
+</div>
 
 <button id="btn-exit-fullscreen" type="button" hidden aria-label="Vollbild beenden">✕ Vollbild aus</button>
 
@@ -119,22 +135,40 @@
   <ul id="tours-list"></ul>
 </section>
 
-<section id="offline-panel" aria-label="Offline-Gebiet" hidden>
+<section id="drawings-panel" aria-label="Gespeicherte Zeichnungen" hidden>
   <div class="tours-head">
-    <h2>Offline-Gebiet (DTK25)</h2>
+    <h2>Zeichnungen</h2>
+    <button id="btn-close-drawings" type="button">Schließen</button>
+  </div>
+  <p id="drawings-empty">Noch keine Zeichnungen. Über „✏ Zeichnen“ Linie, Fläche oder Punkt auf der Karte zeichnen und als KML exportieren.</p>
+  <ul id="drawings-list"></ul>
+</section>
+
+<section id="offline-panel" aria-label="Offline-Gebiete" hidden>
+  <div class="tours-head">
+    <h2>Offline-Gebiete</h2>
     <button id="btn-close-offline" type="button">Schließen</button>
   </div>
-  <p id="offline-info">Noch kein Gebiet gespeichert.</p>
   <div id="offline-progress-wrap" hidden>
     <progress id="offline-progress" max="100" value="0"></progress>
     <p id="offline-progress-text"></p>
+    <div class="tour-actions">
+      <button id="btn-offline-cancel" type="button" hidden>Download abbrechen</button>
+    </div>
   </div>
+  <h3>DTK25</h3>
+  <p id="offline-info">Noch kein DTK25-Gebiet gespeichert.</p>
   <div class="tour-actions">
-    <button id="btn-offline-download" class="primary" type="button">⬇ Gebiet offline speichern</button>
-    <button id="btn-offline-cancel" type="button" hidden>Abbrechen</button>
-    <button id="btn-offline-delete" class="danger" type="button" hidden>Gebiet löschen</button>
+    <button id="btn-offline-download" class="primary" type="button">⬇ DTK25-Gebiet speichern</button>
+    <button id="btn-offline-delete" class="danger" type="button" hidden>DTK25-Gebiet löschen</button>
   </div>
-  <p class="hint">Gespeichert werden 10 × 10 km DTK25 um die aktuelle Kartenmitte (Zoom 12–17, ca. 100 MB) – am besten im WLAN laden. Danach ist die DTK25 dort ohne Netz verfügbar. Tipp: Website zum Home-Bildschirm hinzufügen, dann behält iOS den Speicher zuverlässiger.</p>
+  <h3>Webkarte Vektor</h3>
+  <p id="offline-vector-info">Noch kein Vektor-Gebiet gespeichert.</p>
+  <div class="tour-actions">
+    <button id="btn-offline-vector-download" class="primary" type="button">⬇ Vektor-Gebiet speichern</button>
+    <button id="btn-offline-vector-delete" class="danger" type="button" hidden>Vektor-Gebiet löschen</button>
+  </div>
+  <p class="hint">Gespeichert werden je 10 × 10 km um die aktuelle Kartenmitte: DTK25 Zoom 12–17 (ca. 100 MB), Webkarte Vektor bis Zoom 15 inkl. Schriften/Symbole (ca. 30 MB) – am besten im WLAN laden. Danach sind die Karten dort ohne Netz verfügbar. Tipp: Website zum Home-Bildschirm hinzufügen, dann behält iOS den Speicher zuverlässiger.</p>
 </section>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
