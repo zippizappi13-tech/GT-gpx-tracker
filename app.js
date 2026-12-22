@@ -259,6 +259,21 @@ function dtkTileUrl(z, x, y) {
     '&WIDTH=256&HEIGHT=256&FORMAT=image/png&TRANSPARENT=false';
 }
 
+/* ----- Zentrierung auf den sichtbaren Kartenbereich -----
+   Die Karte füllt den ganzen Bildschirm, Kopfzeile (oben) und
+   Bedienpanel (unten) liegen darüber. Wer auf die geometrische
+   Kartenmitte zentriert, legt den GPS-Punkt deshalb unterhalb der
+   sichtbaren Mitte (in der kleinen Ansicht dicht über dem Panel).
+   visibleCenterOffsetY liefert die Verschiebung in Pixeln, um die
+   die Kartenmitte gegenüber dem Zielpunkt nach unten (positiv)
+   versetzt werden muss, damit der Punkt in der Mitte des
+   sichtbaren Bereichs liegt: (untere - obere Verdeckung) / 2. */
+function visibleCenterOffsetY(topInset, bottomInset) {
+  var top = (typeof topInset === 'number' && isFinite(topInset) && topInset > 0) ? topInset : 0;
+  var bottom = (typeof bottomInset === 'number' && isFinite(bottomInset) && bottomInset > 0) ? bottomInset : 0;
+  return (bottom - top) / 2;
+}
+
 /* ----- Wischvergleich -----
    Der Trennbalken sitzt bei ratio (0..1) der Kartenbreite. Die rechte
    Ebene wird per CSS clip: rect() auf den Bereich rechts des Balkens
@@ -274,7 +289,7 @@ function swipeClipRect(nw, se, ratio) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { haversineM: haversineM, computeStats: computeStats, shouldAcceptPoint: shouldAcceptPoint, buildGpx: buildGpx, escapeXml: escapeXml, tilesForArea: tilesForArea, dtkTileUrl: dtkTileUrl, tileKey: tileKey, offlineAreaBounds: offlineAreaBounds, OFFLINE: OFFLINE, clampRatio: clampRatio, swipeClipRect: swipeClipRect, VECTOR_OFFLINE: VECTOR_OFFLINE, vectorOfflineItems: vectorOfflineItems, vectorKeyForUrl: vectorKeyForUrl, lineLengthM: lineLengthM, polygonAreaM2: polygonAreaM2, buildKml: buildKml };
+  module.exports = { haversineM: haversineM, computeStats: computeStats, shouldAcceptPoint: shouldAcceptPoint, buildGpx: buildGpx, escapeXml: escapeXml, tilesForArea: tilesForArea, dtkTileUrl: dtkTileUrl, tileKey: tileKey, offlineAreaBounds: offlineAreaBounds, OFFLINE: OFFLINE, clampRatio: clampRatio, swipeClipRect: swipeClipRect, VECTOR_OFFLINE: VECTOR_OFFLINE, vectorOfflineItems: vectorOfflineItems, vectorKeyForUrl: vectorKeyForUrl, lineLengthM: lineLengthM, polygonAreaM2: polygonAreaM2, buildKml: buildKml, visibleCenterOffsetY: visibleCenterOffsetY };
 }
 
 /* ---------- Browser-App ---------- */
@@ -407,6 +422,73 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       }
     }
     map.on('resize', scheduleVectorFix);
+
+    /* ----- Auf GPS-Punkt zentrieren (sichtbare Mitte) -----
+       Erst Kartengröße auf den aktuellen Stand bringen, dann im
+       nächsten Frame zentrieren – sonst wird mit veralteter Größe
+       (z. B. direkt nach Vollbild-Umschalten) gerechnet. Der Ziel-
+       punkt landet in der Mitte des sichtbaren Bereichs zwischen
+       Kopfzeile/Vergleichsleiste oben und Bedienpanel unten, nicht
+       in der geometrischen Mitte des Vollbild-Kartenfensters. */
+    function visibleInsets(m) {
+      var cRect = m.getContainer().getBoundingClientRect();
+      var top = 0;
+      ['topbar', 'compare-bar', 'swipe-bar', 'draw-bar'].forEach(function (id) {
+        var node = document.getElementById(id);
+        if (!node || node.hidden) return;
+        var r = node.getBoundingClientRect();
+        if (r.height > 0) top = Math.max(top, r.bottom - cRect.top);
+      });
+      var panel = document.getElementById('panel');
+      var bottom = 0;
+      if (panel) {
+        var pr = panel.getBoundingClientRect();
+        if (pr.height > 0) bottom = Math.max(0, cRect.bottom - pr.top);
+      }
+      // Verdeckungen nie größer als die halbe Kartenhöhe annehmen
+      var maxInset = Math.max(0, cRect.height / 2 - 40);
+      return { top: Math.min(top, maxInset), bottom: Math.min(bottom, maxInset) };
+    }
+    function ensureMapSize() {
+      var size = map.getSize();
+      var rect = map.getContainer().getBoundingClientRect();
+      var stale = Math.abs(rect.width - size.x) > 1 || Math.abs(rect.height - size.y) > 1;
+      if (typeof compare !== 'undefined' && compare && compare.active && compare.map2) {
+        var size2 = compare.map2.getSize();
+        var rect2 = compare.map2.getContainer().getBoundingClientRect();
+        if (Math.abs(rect2.width - size2.x) > 1 || Math.abs(rect2.height - size2.y) > 1) stale = true;
+      }
+      if (stale) refreshMapSize();
+      return stale;
+    }
+    function centerMapOn(m, latlng, zoom, animate) {
+      var insets = visibleInsets(m);
+      var dy = visibleCenterOffsetY(insets.top, insets.bottom);
+      var target = latlng;
+      if (dy !== 0) {
+        // Kartenmitte um dy Pixel südlich des Punkts legen, damit der
+        // Punkt um dy über der geometrischen Mitte = sichtbare Mitte liegt.
+        target = m.unproject(m.project(latlng, zoom).add([0, dy]), zoom);
+      }
+      if (animate && zoom === m.getZoom()) m.panTo(target, { animate: true });
+      else m.setView(target, zoom, { animate: !!animate });
+    }
+    function centerOnPosition(latlng, zoom, animate) {
+      ensureMapSize();
+      var doCenter = function () { centerMapOn(map, latlng, zoom, animate); };
+      // Nach einem Resize erst den nächsten Frame abwarten, damit
+      // Leaflet mit der neuen Größe rechnet (Vergleichskarte folgt
+      // per Synchronisation und hat dieselbe sichtbare Mitte).
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(doCenter);
+      else doCenter();
+    }
+    /* Nach Layout-Wechseln (Vollbild, Vergleich, Drehen) den GPS-Punkt
+       bei aktivem Folgen wieder in die sichtbare Mitte holen, weil
+       sich die Panelhöhe und damit die sichtbare Mitte ändert. */
+    function recenterIfFollowing() {
+      if (typeof state === 'undefined' || !state.follow || !state.lastPos) return;
+      centerOnPosition([state.lastPos.lat, state.lastPos.lng], map.getZoom(), false);
+    }
 
     var currentBase = null;
     var currentBaseKey = 'webvektor';
@@ -553,7 +635,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
     function locate() {
       state.follow = true; updateFollowBtn();
       if (!ensureWatch()) return;
-      if (state.lastPos) map.setView([state.lastPos.lat, state.lastPos.lng], Math.max(map.getZoom(), 16));
+      if (state.lastPos) centerOnPosition([state.lastPos.lat, state.lastPos.lng], Math.max(map.getZoom(), 16), true);
       else showMessage('Position wird ermittelt …', 5000);
     }
 
@@ -721,8 +803,8 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
         // Erster GPS-Fix: einmalig auf die aktuelle Position zentrieren
         // und heranzoomen. Danach springt die Karte nicht mehr ungefragt.
         firstFixDone = true;
-        map.setView(latlng, 17);
-      } else if (state.follow) map.panTo(latlng, { animate: true });
+        centerOnPosition(latlng, 17, true);
+      } else if (state.follow) centerOnPosition(latlng, map.getZoom(), true);
 
       if (state.status === 'recording') {
         var seg = state.segments[state.segments.length - 1];
@@ -856,7 +938,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
     }
     el['btn-follow'].addEventListener('click', function () {
       state.follow = !state.follow; updateFollowBtn();
-      if (state.follow && state.lastPos) map.panTo([state.lastPos.lat, state.lastPos.lng]);
+      if (state.follow && state.lastPos) centerOnPosition([state.lastPos.lat, state.lastPos.lng], map.getZoom(), true);
     });
     map.on('dragstart', function () { if (state.follow) { state.follow = false; updateFollowBtn(); } });
 
@@ -869,7 +951,11 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
         L.circleMarker(pts[0], { radius: 7, color: '#fff', weight: 2, fillColor: '#16a34a', fillOpacity: 1 }).addTo(viewedGroup).bindTooltip('Start');
         L.circleMarker(pts[pts.length - 1], { radius: 7, color: '#fff', weight: 2, fillColor: '#dc2626', fillOpacity: 1 }).addTo(viewedGroup).bindTooltip('Ziel');
         state.follow = false; updateFollowBtn();
-        map.fitBounds(L.latLngBounds(pts), { padding: [30, 30] });
+        var ins = visibleInsets(map);
+        map.fitBounds(L.latLngBounds(pts), {
+          paddingTopLeft: [30, ins.top + 20],
+          paddingBottomRight: [30, ins.bottom + 20]
+        });
       }
       bringOverlaysToFront();
     }
@@ -978,7 +1064,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
         });
         setBasemap(el['swipe-left'].value);
       }
-      setTimeout(refreshMapSize, 60);
+      setTimeout(function () { refreshMapSize(); recenterIfFollowing(); }, 60);
     }
 
     el['btn-swipe'].addEventListener('click', function () { setSwipe(!swipe.active); });
@@ -1083,6 +1169,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
           if (on) compare.map2.setView(map.getCenter(), map.getZoom(), { animate: false });
           scheduleVectorFix();
         }
+        recenterIfFollowing();
       }, 60);
     }
 
@@ -1091,9 +1178,14 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
     el['compare-2'].addEventListener('change', function () {
       if (compare.active) setCompareBase2(el['compare-2'].value);
     });
-    window.addEventListener('resize', refreshMapSize);
+    var resizeRecenterTimer = null;
+    window.addEventListener('resize', function () {
+      refreshMapSize();
+      if (resizeRecenterTimer) clearTimeout(resizeRecenterTimer);
+      resizeRecenterTimer = setTimeout(recenterIfFollowing, 150);
+    });
     window.addEventListener('orientationchange', function () {
-      setTimeout(refreshMapSize, 250); // Safari meldet neue Größe verzögert
+      setTimeout(function () { refreshMapSize(); recenterIfFollowing(); }, 250); // Safari meldet neue Größe verzögert
     });
 
     /* ----- Vollbildmodus -----
@@ -1112,7 +1204,10 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       if (!on && document.fullscreenElement && document.exitFullscreen) {
         document.exitFullscreen().catch(function () { /* ignorieren */ });
       }
-      setTimeout(refreshMapSize, 60);
+      // Panelhöhe ändert sich mit dem Vollbild: erst Größe/ Layout
+      // abwarten, dann GPS-Punkt wieder in die sichtbare Mitte holen.
+      setTimeout(function () { refreshMapSize(); recenterIfFollowing(); }, 60);
+      setTimeout(recenterIfFollowing, 250);
     }
     el['btn-fullscreen'].addEventListener('click', function () { setFullscreen(true); });
     el['btn-exit-fullscreen'].addEventListener('click', function () { setFullscreen(false); });
@@ -1537,8 +1632,13 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
         layer = L.polyline(latlngs, { color: '#dc2626', weight: 4 });
       }
       layer.addTo(viewedDrawingGroup);
-      if (layer.getBounds) map.fitBounds(layer.getBounds().pad(0.2));
-      else map.setView(latlngs[0], Math.max(map.getZoom(), 16));
+      if (layer.getBounds) {
+        var ins2 = visibleInsets(map);
+        map.fitBounds(layer.getBounds().pad(0.2), {
+          paddingTopLeft: [30, ins2.top + 20],
+          paddingBottomRight: [30, ins2.bottom + 20]
+        });
+      } else centerOnPosition(latlngs[0], Math.max(map.getZoom(), 16), true);
     }
 
     function renderDrawings() {

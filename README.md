@@ -23,7 +23,10 @@ einfach die Dateien ausliefern, z. B. über GitHub Pages.
   ◎-Knopf oben rechts in jedem Kartenfenster (im Kartenvergleich
   auf beiden Hälften) aktiviert GPS bzw. springt zur aktuellen
   Position; seine Farbe zeigt den Zustand (weiß = aus, gelb =
-  sucht, grün = aktiv, rot = Fehler). Zoom-Knöpfe (+/−) gibt es
+  sucht, grün = aktiv, rot = Fehler). Zentriert wird auf die Mitte
+  des sichtbaren Kartenbereichs zwischen Kopfzeile und Bedienpanel
+  (auch im Vollbild und Kartenvergleich), nicht auf die geometrische
+  Bildschirmmitte. Zoom-Knöpfe (+/−) gibt es
   nicht – Zoomen geht per Pinch oder Doppeltipp.
 - **Wischvergleich (Map-Swipe):** „↔ Wischvergleich“ zeigt zwei
   Rasterkarten (Standard: DOP20 Farbe links, DTK25 rechts) in einer
