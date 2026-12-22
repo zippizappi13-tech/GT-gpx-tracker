@@ -76,8 +76,57 @@ function buildGpx(track) {
   return lines.join('\n') + '\n';
 }
 
+/* ----- Offline-Kacheln (DTK25) -----
+   Kachelraster wie bei Leaflet/OSM (256 px, EPSG:3857). Für ein Gebiet
+   von sizeM × sizeM Metern um einen Mittelpunkt werden alle Kacheln der
+   Zoomstufen minZoom..maxZoom bestimmt, die das Gebiet schneiden. */
+var OFFLINE = {
+  sizeM: 10000, minZoom: 12, maxZoom: 17,
+  avgTileBytes: 30000, // Erfahrungswert DTK25-PNG, für die Größenschätzung
+  wmsUrl: 'https://geoservices.bayern.de/od/wms/dtk/v1/dtk25',
+  layer: 'by_dtk25'
+};
+
+function tileXForLng(lng, z) { return Math.floor((lng + 180) / 360 * Math.pow(2, z)); }
+function tileYForLat(lat, z) {
+  var r = lat * Math.PI / 180;
+  return Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * Math.pow(2, z));
+}
+
+function tilesForArea(centerLat, centerLng, sizeM, minZoom, maxZoom) {
+  var tiles = [];
+  var half = sizeM / 2;
+  var dLat = half / 111320;
+  var dLng = half / (111320 * Math.cos(centerLat * Math.PI / 180));
+  for (var z = minZoom; z <= maxZoom; z++) {
+    var n = Math.pow(2, z);
+    var x0 = Math.max(0, tileXForLng(centerLng - dLng, z));
+    var x1 = Math.min(n - 1, tileXForLng(centerLng + dLng, z));
+    var y0 = Math.max(0, tileYForLat(centerLat + dLat, z));
+    var y1 = Math.min(n - 1, tileYForLat(centerLat - dLat, z));
+    for (var x = x0; x <= x1; x++) {
+      for (var y = y0; y <= y1; y++) tiles.push({ z: z, x: x, y: y });
+    }
+  }
+  return tiles;
+}
+
+function tileKey(t) { return 'dtk25/' + t.z + '/' + t.x + '/' + t.y; }
+
+/* WMS-GetMap-URL für genau eine 256-px-Kachel in EPSG:3857. */
+function dtkTileUrl(z, x, y) {
+  var origin = 20037508.342789244; // halber Erdumfang in Web-Mercator-Metern
+  var tileM = 2 * origin / Math.pow(2, z);
+  var minX = -origin + x * tileM;
+  var maxY = origin - y * tileM;
+  var bbox = [minX, maxY - tileM, minX + tileM, maxY].join(',');
+  return OFFLINE.wmsUrl + '?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap' +
+    '&LAYERS=' + OFFLINE.layer + '&SRS=EPSG:3857&BBOX=' + bbox +
+    '&WIDTH=256&HEIGHT=256&FORMAT=image/png&TRANSPARENT=false';
+}
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { haversineM: haversineM, computeStats: computeStats, shouldAcceptPoint: shouldAcceptPoint, buildGpx: buildGpx, escapeXml: escapeXml };
+  module.exports = { haversineM: haversineM, computeStats: computeStats, shouldAcceptPoint: shouldAcceptPoint, buildGpx: buildGpx, escapeXml: escapeXml, tilesForArea: tilesForArea, dtkTileUrl: dtkTileUrl, tileKey: tileKey, OFFLINE: OFFLINE };
 }
 
 /* ---------- Browser-App ---------- */
@@ -98,10 +147,40 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       });
     }
 
+    /* DTK25 als eigene Kachelebene: erst lokaler Offline-Speicher
+       (IndexedDB), sonst Netz. So funktioniert ein gespeichertes Gebiet
+       auch ohne Verbindung; außerhalb wird wie bisher online geladen. */
+    var DtkLayer = L.GridLayer.extend({
+      createTile: function (coords, done) {
+        var img = document.createElement('img');
+        img.alt = '';
+        var url = dtkTileUrl(coords.z, coords.x, coords.y);
+        var objectUrl = null;
+        img.onload = function () { if (objectUrl) URL.revokeObjectURL(objectUrl); done(null, img); };
+        img.onerror = function () {
+          if (objectUrl) { // gespeicherte Kachel defekt -> Netz versuchen
+            URL.revokeObjectURL(objectUrl); objectUrl = null;
+            img.onerror = function () { done(new Error('Kachel fehlt'), img); };
+            img.src = url;
+          } else done(new Error('Kachel fehlt'), img);
+        };
+        dbGet('tiles', tileKey(coords)).then(function (rec) {
+          if (rec && rec.blob) {
+            objectUrl = URL.createObjectURL(rec.blob);
+            img.src = objectUrl;
+          } else img.src = url;
+        }).catch(function () { img.src = url; });
+        return img;
+      }
+    });
+
     var basemaps = {
       dop20c: wms('https://geoservices.bayern.de/od/wms/dop/v1/dop20?', 'by_dop20c'),
       dop20g: wms('https://geoservices.bayern.de/od/wms/dop/v1/dop20?', 'by_dop20g'),
-      dtk25: wms('https://geoservices.bayern.de/od/wms/dtk/v1/dtk25?', 'by_dtk25'),
+      dtk25: new DtkLayer({
+        minNativeZoom: OFFLINE.minZoom, maxNativeZoom: OFFLINE.maxZoom,
+        maxZoom: 20, attribution: LDBV_ATTR
+      }),
       osm: L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: OSM_ATTR })
     };
     if (typeof L.maplibreGL === 'function') {
@@ -145,11 +224,13 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
     function openDb() {
       if (!dbPromise) {
         dbPromise = new Promise(function (resolve, reject) {
-          var req = indexedDB.open('gpx-tracker', 1);
+          var req = indexedDB.open('gpx-tracker', 2);
           req.onupgradeneeded = function () {
             var db = req.result;
             if (!db.objectStoreNames.contains('tracks')) db.createObjectStore('tracks', { keyPath: 'id' });
             if (!db.objectStoreNames.contains('session')) db.createObjectStore('session', { keyPath: 'key' });
+            if (!db.objectStoreNames.contains('tiles')) db.createObjectStore('tiles', { keyPath: 'key' });
+            if (!db.objectStoreNames.contains('offline')) db.createObjectStore('offline', { keyPath: 'key' });
           };
           req.onsuccess = function () { resolve(req.result); };
           req.onerror = function () { reject(req.error); };
@@ -171,6 +252,8 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
     var dbPut = function (store, val) { return idb(store, 'readwrite', function (s) { return s.put(val); }); };
     var dbDel = function (store, key) { return idb(store, 'readwrite', function (s) { return s.delete(key); }); };
     var dbAll = function (store) { return idb(store, 'readonly', function (s) { return s.getAll(); }); };
+    var dbKeys = function (store) { return idb(store, 'readonly', function (s) { return s.getAllKeys(); }); };
+    var dbClear = function (store) { return idb(store, 'readwrite', function (s) { return s.clear(); }); };
 
     /* ----- Zustand ----- */
     var state = {
@@ -190,7 +273,9 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
      'stat-ascent', 'stat-accuracy', 'stat-status', 'btn-start', 'btn-pause', 'btn-resume',
      'btn-finish', 'btn-discard', 'btn-locate', 'btn-follow', 'btn-tours', 'tours-panel',
      'btn-close-tours', 'tours-list', 'tours-empty', 'btn-fullscreen',
-     'btn-exit-fullscreen'].forEach(function (id) {
+     'btn-exit-fullscreen', 'btn-offline', 'offline-panel', 'btn-close-offline',
+     'offline-info', 'offline-progress-wrap', 'offline-progress', 'offline-progress-text',
+     'btn-offline-download', 'btn-offline-cancel', 'btn-offline-delete'].forEach(function (id) {
       el[id] = document.getElementById(id);
     });
 
@@ -562,6 +647,172 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       if (!document.fullscreenElement && document.body.classList.contains('fullscreen')) {
         setFullscreen(false);
       }
+    });
+
+    /* ----- Offline-Gebiet (DTK25) -----
+       Ein Gebiet von 10×10 km um die Kartenmitte, Zoom 12–17.
+       Logik: Erneutes Speichern lädt nur fehlende Kacheln nach (Resume);
+       erst nach erfolgreichem Durchlauf werden Kacheln eines alten,
+       verschobenen Gebiets gelöscht, sodass nie ein halb ersetztes
+       Gebiet zurückbleibt. Abbrechen behält alles bis dahin Geladene. */
+    var offlineState = { running: false, cancel: false };
+
+    function fmtMB(bytes) {
+      return (bytes / 1048576).toLocaleString('de-DE', { maximumFractionDigits: 0 }) + ' MB';
+    }
+
+    function refreshOfflineInfo() {
+      return Promise.all([
+        dbGet('offline', 'dtk25-area').catch(function () { return null; }),
+        dbAll('tiles').catch(function () { return []; })
+      ]).then(function (res) {
+        var meta = res[0], tiles = res[1];
+        var bytes = tiles.reduce(function (sum, t) { return sum + (t.size || 0); }, 0);
+        var text;
+        if (meta && tiles.length) {
+          text = 'Gespeichert: DTK25, 10 × 10 km um ' +
+            meta.lat.toFixed(4).replace('.', ',') + ', ' + meta.lng.toFixed(4).replace('.', ',') +
+            ' vom ' + new Date(meta.savedAt).toLocaleString('de-DE') + ' – ' +
+            tiles.length.toLocaleString('de-DE') + ' von ' + meta.totalTiles.toLocaleString('de-DE') +
+            ' Kacheln, ca. ' + fmtMB(bytes) + ' auf diesem Gerät.';
+          if (tiles.length < meta.totalTiles) {
+            text += ' Es fehlen noch Kacheln – „Gebiet offline speichern“ lädt nur die fehlenden nach.';
+          }
+        } else {
+          text = 'Noch kein Gebiet gespeichert. Karte auf das gewünschte Gebiet schieben, dann unten speichern. ' +
+            'Die DTK25 ist danach dort ohne Netz verfügbar (Zoom 12–17).';
+        }
+        if (navigator.storage && navigator.storage.estimate) {
+          return navigator.storage.estimate().then(function (est) {
+            if (est && est.quota) {
+              text += ' Speicher insgesamt: ca. ' + fmtMB(est.usage || 0) + ' von ' + fmtMB(est.quota) + ' belegt.';
+            }
+            el['offline-info'].textContent = text;
+            el['btn-offline-delete'].hidden = !(meta && tiles.length);
+          }).catch(function () { el['offline-info'].textContent = text; });
+        }
+        el['offline-info'].textContent = text;
+        el['btn-offline-delete'].hidden = !(meta && tiles.length);
+      });
+    }
+
+    function setOfflineProgress(done, total, failed) {
+      el['offline-progress-wrap'].hidden = false;
+      el['offline-progress'].max = total;
+      el['offline-progress'].value = done;
+      el['offline-progress-text'].textContent =
+        done.toLocaleString('de-DE') + ' von ' + total.toLocaleString('de-DE') + ' Kacheln' +
+        (total ? ' (' + Math.round(done / total * 100) + ' %)' : '') +
+        (failed ? ' – ' + failed.toLocaleString('de-DE') + ' fehlgeschlagen' : '');
+    }
+
+    function downloadOfflineArea() {
+      if (offlineState.running) return;
+      var center = map.getCenter();
+      var tiles = tilesForArea(center.lat, center.lng, OFFLINE.sizeM, OFFLINE.minZoom, OFFLINE.maxZoom);
+      var estMB = Math.round(tiles.length * OFFLINE.avgTileBytes / 1048576);
+      var ok = window.confirm(
+        'DTK25 für 10 × 10 km um die aktuelle Kartenmitte offline speichern?\n\n' +
+        tiles.length.toLocaleString('de-DE') + ' Kacheln (Zoom ' + OFFLINE.minZoom + '–' + OFFLINE.maxZoom +
+        '), geschätzt ca. ' + estMB + ' MB. Am besten im WLAN laden. ' +
+        'Bereits vorhandene Kacheln werden übersprungen; ein früheres Gebiet wird danach ersetzt.');
+      if (!ok) return;
+
+      offlineState.running = true;
+      offlineState.cancel = false;
+      el['btn-offline-download'].disabled = true;
+      el['btn-offline-cancel'].hidden = false;
+      el['offline-panel'].hidden = false;
+      if (navigator.storage && navigator.storage.persist) {
+        navigator.storage.persist().catch(function () { /* best effort */ });
+      }
+
+      var meta = {
+        key: 'dtk25-area', lat: center.lat, lng: center.lng,
+        sizeM: OFFLINE.sizeM, minZoom: OFFLINE.minZoom, maxZoom: OFFLINE.maxZoom,
+        totalTiles: tiles.length, savedAt: Date.now()
+      };
+
+      dbKeys('tiles').catch(function () { return []; }).then(function (existingKeys) {
+        var existing = {};
+        (existingKeys || []).forEach(function (k) { existing[k] = true; });
+        var wanted = {};
+        tiles.forEach(function (t) { wanted[tileKey(t)] = true; });
+        var queue = tiles.filter(function (t) { return !existing[tileKey(t)]; });
+        var done = tiles.length - queue.length;
+        var failed = 0;
+        var idx = 0;
+        setOfflineProgress(done, tiles.length, 0);
+        return dbPut('offline', meta).catch(function () {}).then(function () {
+          function worker() {
+            if (offlineState.cancel || idx >= queue.length) return Promise.resolve();
+            var t = queue[idx++];
+            return fetch(dtkTileUrl(t.z, t.x, t.y)).then(function (res) {
+              if (!res.ok) throw new Error('HTTP ' + res.status);
+              return res.blob();
+            }).then(function (blob) {
+              if (!blob || blob.size === 0 || (blob.type && blob.type.indexOf('image') !== 0)) {
+                throw new Error('kein Bild');
+              }
+              return dbPut('tiles', { key: tileKey(t), blob: blob, size: blob.size, savedAt: Date.now() });
+            }).then(function () {
+              done++;
+            }).catch(function () {
+              failed++; done++;
+            }).then(function () {
+              setOfflineProgress(done, tiles.length, failed);
+              return worker();
+            });
+          }
+          var workers = [];
+          for (var i = 0; i < 5; i++) workers.push(worker());
+          return Promise.all(workers).then(function () {
+            var cancelled = offlineState.cancel;
+            var prune = Promise.resolve();
+            if (!cancelled) {
+              // Altes Gebiet ersetzen: Kacheln außerhalb des neuen Gebiets löschen.
+              var stale = (existingKeys || []).filter(function (k) { return !wanted[k]; });
+              prune = stale.reduce(function (p, k) {
+                return p.then(function () { return dbDel('tiles', k).catch(function () {}); });
+              }, Promise.resolve());
+            }
+            return prune.then(function () {
+              offlineState.running = false;
+              el['btn-offline-download'].disabled = false;
+              el['btn-offline-cancel'].hidden = true;
+              if (basemaps.dtk25 && map.hasLayer(basemaps.dtk25)) basemaps.dtk25.redraw();
+              var msg = cancelled
+                ? 'Download abgebrochen. ' + (done - failed).toLocaleString('de-DE') + ' Kacheln sind gespeichert; erneutes Speichern lädt nur den Rest nach.'
+                : failed
+                  ? 'Fertig, aber ' + failed.toLocaleString('de-DE') + ' Kacheln fehlen (Netzfehler). Einfach erneut „Gebiet offline speichern“ tippen – es wird nur das Fehlende nachgeladen.'
+                  : 'Offline-Gebiet vollständig gespeichert. Die DTK25 funktioniert hier jetzt auch ohne Netz.';
+              showMessage(msg, 10000);
+              return refreshOfflineInfo();
+            });
+          });
+        });
+      }).catch(function () {
+        offlineState.running = false;
+        el['btn-offline-download'].disabled = false;
+        el['btn-offline-cancel'].hidden = true;
+        showMessage('Das Offline-Gebiet konnte nicht gespeichert werden (lokaler Speicher nicht verfügbar oder voll).', 10000);
+      });
+    }
+
+    el['btn-offline'].addEventListener('click', function () {
+      el['offline-panel'].hidden = false;
+      refreshOfflineInfo();
+    });
+    el['btn-close-offline'].addEventListener('click', function () { el['offline-panel'].hidden = true; });
+    el['btn-offline-download'].addEventListener('click', downloadOfflineArea);
+    el['btn-offline-cancel'].addEventListener('click', function () { offlineState.cancel = true; });
+    el['btn-offline-delete'].addEventListener('click', function () {
+      if (!window.confirm('Gespeichertes Offline-Gebiet wirklich löschen? Die DTK25 braucht dort dann wieder Netz.')) return;
+      Promise.all([dbClear('tiles'), dbDel('offline', 'dtk25-area')]).then(function () {
+        if (basemaps.dtk25 && map.hasLayer(basemaps.dtk25)) basemaps.dtk25.redraw();
+        showMessage('Offline-Gebiet gelöscht.', 5000);
+        refreshOfflineInfo();
+      }).catch(function () { showMessage('Löschen fehlgeschlagen.', 5000); });
     });
 
     /* ----- Start ----- */

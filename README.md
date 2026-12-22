@@ -28,6 +28,14 @@ einfach die Dateien ausliefern, z. B. über GitHub Pages.
 - **Wiederherstellung:** Eine laufende Aufzeichnung wird lokal
   zwischengespeichert und nach Neuladen der Seite (pausiert)
   wiederhergestellt.
+- **Offline-Gebiet (DTK25):** Über „Gebiet offline speichern“ lassen
+  sich 10 × 10 km DTK25 um die aktuelle Kartenmitte (Zoom 12–17,
+  ca. 3.300 Kacheln, grob 100 MB) in die IndexedDB des Browsers
+  laden – mit Fortschrittsanzeige, Abbrechen und Nachladen nur der
+  fehlenden Kacheln. Die DTK25-Ebene liest danach zuerst aus dem
+  lokalen Speicher und fällt sonst aufs Netz zurück. Es wird ein
+  Gebiet gehalten; erneutes Speichern an anderer Stelle ersetzt es
+  nach erfolgreichem Download. Löschen geht im selben Panel.
 - **PWA:** `manifest.webmanifest` + Service Worker (cached nur die
   App-Shell, keine Kartenkacheln), Icons für den Home-Bildschirm.
 
