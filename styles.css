@@ -11,23 +11,20 @@ html, body {
    Immer nebeneinander (links/rechts), auch auf dem iPhone im Hochformat. */
 body.compare #map { right: 50%; border-right: 3px solid #14532d; }
 body.compare #map2 { left: 50%; }
-/* Quellenangaben (unten links) über dem Bedienpanel sichtbar halten */
-.leaflet-bottom { margin-bottom: 152px; }
-body.panel-expanded .leaflet-bottom { margin-bottom: 384px; }
-body.fullscreen .leaflet-bottom { margin-bottom: 66px; transition: margin-bottom .35s ease; }
-body.fullscreen.fs-ui-hidden .leaflet-bottom { margin-bottom: 2px; }
-/* GPS-Knopf unten rechts daumenfreundlich über dem Bedienpanel:
-   etwas höher als die Quellenangabe, damit er auch mit Safe-Area
-   (Home-Indikator) nicht vom Panel verdeckt wird. Im Kartenvergleich
-   gilt das je Kartenhälfte, im Wischvergleich bleibt der Ziehgriff
-   in der Mitte frei. */
-.leaflet-bottom.leaflet-right {
-  margin-bottom: 178px;
-  transition: margin-bottom .35s ease;
-}
-body.panel-expanded .leaflet-bottom.leaflet-right { margin-bottom: 412px; }
-body.fullscreen .leaflet-bottom.leaflet-right { margin-bottom: 104px; }
-body.fullscreen.fs-ui-hidden .leaflet-bottom.leaflet-right { margin-bottom: 2px; }
+/* Quellenangaben (unten links) über dem Bedienpanel sichtbar halten.
+   Direkt über bottom verankert statt über margin, damit die Position
+   in jedem Browser eindeutig ist. */
+.leaflet-bottom.leaflet-left { bottom: 152px; margin-bottom: 0; }
+body.panel-expanded .leaflet-bottom.leaflet-left { bottom: 384px; }
+body.fullscreen .leaflet-bottom.leaflet-left { bottom: 66px; transition: bottom .35s ease; }
+body.fullscreen.fs-ui-hidden .leaflet-bottom.leaflet-left { bottom: 2px; }
+/* Der GPS-Knopf wird weiter unten direkt fest unten rechts verankert
+   (.gps-control, position: fixed) und hängt damit nicht von der
+   Leaflet-Control-Ecke ab. Das ist wichtig, weil der Service Worker
+   beim ersten Laden nach einem Update noch die alte app.js aus dem
+   Cache liefern kann, während styles.css schon neu ist – der Knopf
+   landete dann in der alten Ecke oben rechts, halb unter der
+   Kopfzeile verdeckt. Fest verankert sitzt er immer unten rechts. */
 body.fullscreen .leaflet-control-attribution { font-size: 9px; padding: 0 4px; background: rgba(255,255,255,.65); }
 body.compare .leaflet-control-attribution {
   max-width: 46vw; white-space: normal; line-height: 1.25;
@@ -277,7 +274,7 @@ body.fullscreen #message {
    über der schmalen Leiste (Abstand regelt .leaflet-bottom.leaflet-right). */
 body.fullscreen .gps-btn { width: 52px; height: 52px; min-height: 52px; font-size: 30px; }
 body.fullscreen .compare-bar { transition: opacity .35s ease, transform .35s ease; }
-.gps-control { transition: opacity .35s ease, transform .35s ease; }
+.gps-control { transition: opacity .35s ease, transform .35s ease, bottom .35s ease; }
 /* Ausgeblendete Bedienelemente: unsichtbar und nicht tippbar,
    damit die Karte darunter frei bedienbar bleibt. */
 body.fullscreen.fs-ui-hidden #panel {
@@ -293,11 +290,27 @@ body.fullscreen.fs-ui-hidden .gps-control {
   opacity: 0; transform: translateY(16px) scale(.9); pointer-events: none;
 }
 
-/* ----- GPS-Knopf auf jeder Karte (unten rechts, Daumen) ----- */
+/* ----- GPS-Knopf auf jeder Karte (unten rechts, Daumen) -----
+   Fest am Bildschirm verankert (position: fixed), unabhängig von der
+   Leaflet-Control-Ecke, in der app.js ihn erzeugt. So sitzt er auch
+   dann unten rechts über dem Panel, wenn eine ältere app.js aus dem
+   Service-Worker-Cache ihn noch oben rechts einhängt. */
 .leaflet-control.gps-control {
+  position: fixed; z-index: 1002; pointer-events: auto;
+  right: calc(12px + env(safe-area-inset-right));
+  bottom: 190px; /* über dem eingeklappten Bedienpanel */
+  margin: 0;
   border: none !important; box-shadow: none !important;
-  margin-right: calc(12px + env(safe-area-inset-right));
-  margin-bottom: 12px;
+}
+body.panel-expanded .leaflet-control.gps-control { bottom: 424px; }
+body.fullscreen .leaflet-control.gps-control {
+  bottom: calc(116px + env(safe-area-inset-bottom));
+}
+/* Kartenvergleich: linker Knopf unten rechts in der linken Hälfte,
+   rechter Knopf unten rechts in der rechten Hälfte. */
+body.compare #map .leaflet-control.gps-control { right: calc(50% + 12px); }
+body.compare #map2 .leaflet-control.gps-control {
+  right: calc(12px + env(safe-area-inset-right));
 }
 .gps-btn {
   width: 52px; height: 52px; min-height: 52px; padding: 0;
