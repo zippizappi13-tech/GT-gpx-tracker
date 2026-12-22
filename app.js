@@ -189,7 +189,8 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
     ['message', 'stat-distance', 'stat-duration', 'stat-speed', 'stat-avg-speed', 'stat-ele',
      'stat-ascent', 'stat-accuracy', 'stat-status', 'btn-start', 'btn-pause', 'btn-resume',
      'btn-finish', 'btn-discard', 'btn-locate', 'btn-follow', 'btn-tours', 'tours-panel',
-     'btn-close-tours', 'tours-list', 'tours-empty'].forEach(function (id) {
+     'btn-close-tours', 'tours-list', 'tours-empty', 'btn-fullscreen',
+     'btn-exit-fullscreen'].forEach(function (id) {
       el[id] = document.getElementById(id);
     });
 
@@ -536,6 +537,32 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
     el['btn-close-tours'].addEventListener('click', function () { el['tours-panel'].hidden = true; });
 
     basemapSelect.addEventListener('change', function () { setBasemap(basemapSelect.value); });
+
+    /* ----- Vollbildmodus -----
+       Blendet Kopfzeile und Nebenbedienung aus, sodass die Karte fast den
+       ganzen Bildschirm nutzt. Wo der Browser es erlaubt (Desktop/Android),
+       wird zusätzlich echtes Vollbild angefordert; auf dem iPhone in Safari
+       gibt es das für Webseiten nicht, dort wirkt nur die kompakte Ansicht
+       (als Home-Bildschirm-App läuft der Tracker ohnehin bildschirmfüllend). */
+    function setFullscreen(on) {
+      document.body.classList.toggle('fullscreen', on);
+      el['btn-exit-fullscreen'].hidden = !on;
+      el['btn-fullscreen'].setAttribute('aria-pressed', on ? 'true' : 'false');
+      if (on && document.documentElement.requestFullscreen && !document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(function () { /* kompakte Ansicht reicht */ });
+      }
+      if (!on && document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(function () { /* ignorieren */ });
+      }
+      setTimeout(function () { map.invalidateSize(); }, 60);
+    }
+    el['btn-fullscreen'].addEventListener('click', function () { setFullscreen(true); });
+    el['btn-exit-fullscreen'].addEventListener('click', function () { setFullscreen(false); });
+    document.addEventListener('fullscreenchange', function () {
+      if (!document.fullscreenElement && document.body.classList.contains('fullscreen')) {
+        setFullscreen(false);
+      }
+    });
 
     /* ----- Start ----- */
     var savedBase = null;

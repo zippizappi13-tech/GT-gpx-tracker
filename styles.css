@@ -72,6 +72,30 @@ button.danger { background: #fff1f2; border-color: #fda4af; color: #9f1239; }
 .tour-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .tour-actions button { min-height: 44px; font-size: 15px; padding: 8px 13px; }
 
+/* ----- Vollbildmodus: Karte maximal, nur das Nötigste ----- */
+body.fullscreen #topbar { display: none; }
+body.fullscreen .leaflet-top { margin-top: calc(8px + env(safe-area-inset-top)); }
+body.fullscreen #panel {
+  background: rgba(255,255,255,.88);
+  padding-top: 8px;
+}
+body.fullscreen #stats { margin-bottom: 8px; }
+/* Nur Distanz, Dauer, Tempo und Status zeigen */
+body.fullscreen .stat:nth-child(4),
+body.fullscreen .stat:nth-child(5),
+body.fullscreen .stat:nth-child(6),
+body.fullscreen .stat:nth-child(7) { display: none; }
+body.fullscreen #secondary-controls,
+body.fullscreen .hint { display: none; }
+#btn-exit-fullscreen {
+  position: fixed; z-index: 1100;
+  top: calc(8px + env(safe-area-inset-top));
+  right: calc(8px + env(safe-area-inset-right));
+  min-height: 44px; padding: 8px 14px; font-size: 15px;
+  background: rgba(20, 83, 45, .92); border-color: rgba(255,255,255,.5); color: #fff;
+  box-shadow: 0 2px 8px rgba(0,0,0,.35);
+}
+
 .leaflet-control-attribution { font-size: 10px; }
 .leaflet-top { margin-top: calc(56px + env(safe-area-inset-top)); }
 @media (max-width: 520px) {

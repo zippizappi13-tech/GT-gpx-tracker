@@ -4,7 +4,7 @@
    Kartenkacheln (LDBV/OSM) und CDN-Bibliotheken werden NICHT massenhaft
    gecacht, sondern immer aus dem Netz geladen. */
 
-var CACHE = 'gpx-tracker-shell-v2';
+var CACHE = 'gpx-tracker-shell-v3';
 var SHELL = [
   './',
   'index.html',
