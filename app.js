@@ -185,7 +185,7 @@ function offlineAreaBounds(centerLat, centerLng, sizeM) {
    Sprites und Glyphen der im Style genutzten Schriften (lateinische
    Bereiche), sonst fehlen offline Beschriftungen und Symbole. */
 var VECTOR_OFFLINE = {
-  sizeM: 10000,
+  sizeM: 20000, // 20×20 km (DTK25 bleibt 10×10 km, Vektorkacheln sind kleiner)
   base: 'https://vtod1.bayernwolke.de',
   styleUrl: 'https://vtod1.bayernwolke.de/styles/by_style_standard.json',
   sources: [
@@ -1354,7 +1354,8 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
     });
 
     /* ----- Offline-Gebiete (DTK25 + Webkarte Vektor) -----
-       Je ein Gebiet von 10×10 km um die Kartenmitte, getrennte Stores,
+       Je ein Gebiet um die Kartenmitte (DTK25 10×10 km, Webkarte
+       Vektor 20×20 km), getrennte Stores,
        damit sich die Pakete nicht gegenseitig löschen. Logik: Erneutes
        Speichern lädt nur Fehlendes nach (Resume); erst nach erfolgreichem
        Durchlauf werden Kacheln eines alten, verschobenen Gebiets
@@ -1363,6 +1364,11 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
 
     function fmtMB(bytes) {
       return (bytes / 1048576).toLocaleString('de-DE', { maximumFractionDigits: 0 }) + ' MB';
+    }
+
+    function areaText(sizeM) {
+      var km = Math.round((sizeM || 10000) / 1000);
+      return km + ' × ' + km + ' km';
     }
 
     /* MapLibre-Protokoll: Vektor-Ressourcen cache-first aus IndexedDB. */
@@ -1400,7 +1406,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
 
     var OFFLINE_KINDS = {
       dtk25: {
-        label: 'DTK25', store: 'tiles', metaKey: 'dtk25-area',
+        label: 'DTK25', store: 'tiles', metaKey: 'dtk25-area', sizeM: OFFLINE.sizeM,
         frameLabel: 'DTK offline', frameColor: '#b45309',
         infoId: 'offline-info', downloadId: 'btn-offline-download', deleteId: 'btn-offline-delete',
         zoomText: 'Zoom 12–17',
@@ -1417,7 +1423,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
         }
       },
       webvektor: {
-        label: 'Webkarte Vektor', store: 'vectortiles', metaKey: 'webvektor-area',
+        label: 'Webkarte Vektor', store: 'vectortiles', metaKey: 'webvektor-area', sizeM: VECTOR_OFFLINE.sizeM,
         frameLabel: 'Vektor offline', frameColor: '#1d4ed8',
         infoId: 'offline-vector-info', downloadId: 'btn-offline-vector-download', deleteId: 'btn-offline-vector-delete',
         zoomText: 'Zoom 10–15 inkl. Schriften und Symbole',
@@ -1433,7 +1439,8 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
     };
 
     /* ----- Rahmen der Offline-Gebiete auf der Karte -----
-       Zeigt für jedes gespeicherte Paket die 10×10-km-Fläche als
+       Zeigt für jedes gespeicherte Paket seine Fläche (DTK 10×10 km,
+       Vektor 20×20 km; ältere Vektor-Pakete 10×10 km) als
        gestrichelten Rahmen mit kleiner Beschriftung, damit klar ist,
        wo gecachte Kacheln vorhanden sind. Standardmäßig an, im
        Offline-Panel abschaltbar. Rahmen sind nicht interaktiv und
@@ -1491,13 +1498,17 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
           var bytes = tiles.reduce(function (sum, t) { return sum + (t.size || 0); }, 0);
           var text;
           if (meta && tiles.length) {
-            text = 'Gespeichert: ' + cfg.label + ', 10 × 10 km um ' +
+            text = 'Gespeichert: ' + cfg.label + ', ' + areaText(meta.sizeM) + ' um ' +
               meta.lat.toFixed(4).replace('.', ',') + ', ' + meta.lng.toFixed(4).replace('.', ',') +
               ' vom ' + new Date(meta.savedAt).toLocaleString('de-DE') + ' – ' +
               tiles.length.toLocaleString('de-DE') + ' von ' + meta.totalTiles.toLocaleString('de-DE') +
               ' Dateien, ca. ' + fmtMB(bytes) + ' auf diesem Gerät.';
             if (tiles.length < meta.totalTiles) {
               text += ' Es fehlen noch Dateien – erneut speichern lädt nur die fehlenden nach.';
+            }
+            if ((meta.sizeM || 10000) < cfg.sizeM) {
+              text += ' Das ist noch ein kleineres altes Paket – erneut speichern vergrößert es auf ' +
+                areaText(cfg.sizeM) + ' und lädt nur die fehlenden Dateien nach, Vorhandenes bleibt.';
             }
           } else {
             text = 'Noch kein ' + cfg.label + '-Gebiet gespeichert. Karte auf das gewünschte Gebiet schieben, dann unten speichern (' + cfg.zoomText + ').';
@@ -1527,7 +1538,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       var items = cfg.items(center);
       var estMB = Math.round(cfg.estimateBytes(items) / 1048576);
       var ok = window.confirm(
-        cfg.label + ' für 10 × 10 km um die aktuelle Kartenmitte offline speichern?\n\n' +
+        cfg.label + ' für ' + areaText(cfg.sizeM) + ' um die aktuelle Kartenmitte offline speichern?\n\n' +
         items.length.toLocaleString('de-DE') + ' Dateien (' + cfg.zoomText +
         '), geschätzt ca. ' + estMB + ' MB. Am besten im WLAN laden. ' +
         'Bereits Vorhandenes wird übersprungen; ein früheres ' + cfg.label + '-Gebiet wird danach ersetzt.');
@@ -1545,7 +1556,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
 
       var meta = {
         key: cfg.metaKey, lat: center.lat, lng: center.lng,
-        sizeM: 10000, totalTiles: items.length, savedAt: Date.now()
+        sizeM: cfg.sizeM, totalTiles: items.length, savedAt: Date.now()
       };
 
       dbKeys(cfg.store).catch(function () { return []; }).then(function (existingKeys) {

@@ -69,10 +69,12 @@ einfach die Dateien ausliefern, z. B. über GitHub Pages.
   zwischengespeichert und nach Neuladen der Seite (pausiert)
   wiederhergestellt.
 - **Offline-Gebiete (DTK25 + Webkarte Vektor):** Über „Gebiet offline
-  speichern“ lassen sich je 10 × 10 km um die aktuelle Kartenmitte
-  in die IndexedDB des Browsers laden – DTK25 Zoom 12–17
-  (ca. 3.300 Kacheln, grob 100 MB) und Webkarte Vektor Zoom 10–15
-  inkl. Style, Sprites und Glyphen (ca. 350 Dateien, grob 30 MB) –
+  speichern“ lassen sich Gebiete um die aktuelle Kartenmitte
+  in die IndexedDB des Browsers laden – DTK25 10 × 10 km, Zoom 12–17
+  (ca. 3.300 Kacheln, grob 100 MB) und Webkarte Vektor 20 × 20 km,
+  Zoom 10–15 inkl. Style, Sprites und Glyphen (ca. 1.130 Dateien,
+  grob 100 MB; ältere 10×10-Vektor-Pakete werden beim erneuten
+  Speichern nur ergänzt, nicht gelöscht) –
   mit Fortschrittsanzeige, Abbrechen und Nachladen nur der fehlenden
   Dateien. Beide Karten lesen danach zuerst aus dem lokalen Speicher
   (DTK25 als Cache-first-Ebene, Vektor über ein eigenes
