@@ -529,7 +529,6 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       setStatus('recording');
       requestWakeLock();
       saveSession();
-      showMessage('Aufzeichnung läuft. Bei gesperrtem Bildschirm pausiert sie – Bildschirm bitte anlassen.', 6000);
     });
 
     el['btn-pause'].addEventListener('click', function () {
@@ -720,7 +719,6 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
         if (currentBase) { map.removeLayer(currentBase); currentBase = null; }
         setSwipeSide('left', el['swipe-left'].value);
         setSwipeSide('right', el['swipe-right'].value);
-        showMessage('Wischvergleich: Balken mit dem Finger ziehen. Links und rechts lassen sich oben auswählen.', 6000);
       } else {
         ['left', 'right'].forEach(function (side) {
           if (swipe[side]) {
@@ -821,7 +819,6 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
           // Marker wird beim nächsten GPS-Fix angelegt; bis dahin zentrieren
           compare.map2.setView([state.lastPos.lat, state.lastPos.lng], map.getZoom());
         }
-        showMessage('Kartenvergleich: Beide Karten bewegen sich synchron. Karten oben auswählen.', 6000);
       }
       setTimeout(function () {
         map.invalidateSize();

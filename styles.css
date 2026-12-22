@@ -88,13 +88,14 @@ button[aria-pressed="true"]#btn-compare {
   padding: 6px 10px; background: #fff; color: #111;
 }
 
+/* Dezente helle Statuszeile im Panel statt dunkler Meldungsbox */
 #message {
-  position: fixed; z-index: 1100;
-  top: calc(64px + env(safe-area-inset-top)); left: 12px; right: 12px;
-  background: rgba(17, 24, 39, .94); color: #fff;
-  border-radius: 12px; padding: 12px 14px; font-size: 15px; line-height: 1.45;
-  box-shadow: 0 4px 16px rgba(0,0,0,.4);
+  background: #eef4ee; color: #33473a;
+  border: 1px solid #cfd8cf; border-radius: 10px;
+  padding: 7px 10px; margin-bottom: 8px;
+  font-size: 13.5px; line-height: 1.4;
 }
+.leaflet-container { background: #dfe8dd; }
 
 #panel {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 1000;
