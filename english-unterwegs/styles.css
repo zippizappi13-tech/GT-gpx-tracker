@@ -144,3 +144,27 @@ p.lead{font-size:20px; color:var(--muted); margin:0 0 16px}
   .bottomnav button{min-height:56px; flex-direction:row; gap:8px}
   .bottomnav button span{font-size:22px}
 }
+
+/* Feier-Effekte */
+.confetti-box{position:fixed; inset:0; overflow:hidden; pointer-events:none; z-index:60}
+.confetti-box i{position:absolute; top:-20px; width:11px; height:16px; opacity:.95; animation:confetti-fall linear forwards}
+@keyframes confetti-fall{to{transform:translateY(110vh) rotate(720deg); opacity:.7}}
+.celebrate-banner{
+  position:fixed; left:50%; top:22%; transform:translate(-50%,-50%) scale(.7); z-index:61;
+  background:var(--green); color:#fff; font-size:26px; font-weight:800; text-align:center;
+  padding:18px 26px; border-radius:20px; box-shadow:0 8px 30px rgba(20,69,58,.35);
+  opacity:0; pointer-events:none; transition:opacity .25s, transform .25s; max-width:88vw;
+}
+.celebrate-banner.big{background:var(--gold); font-size:30px}
+.celebrate-banner.show{opacity:1; transform:translate(-50%,-50%) scale(1)}
+.points-pill.pulse{animation:pill-pulse .6s ease}
+@keyframes pill-pulse{40%{transform:scale(1.18)}}
+.feedback.good{animation:feedback-pop .45s ease}
+@keyframes feedback-pop{40%{transform:scale(1.03)}}
+.big-emoji{animation:emoji-bounce 1s ease}
+@keyframes emoji-bounce{30%{transform:translateY(-14px) scale(1.12)}60%{transform:translateY(0) scale(1)}}
+@media (prefers-reduced-motion: reduce){
+  .confetti-box{display:none}
+  .points-pill.pulse,.feedback.good,.big-emoji{animation:none}
+  .celebrate-banner{transition:none}
+}

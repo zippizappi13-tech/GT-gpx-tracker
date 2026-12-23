@@ -21,7 +21,7 @@ function loadState() {
   return defaultState();
 }
 function defaultState() {
-  return { points: 0, known: {}, listened: {}, days: {}, goalBonusDays: {}, testsDone: 0, correctTotal: 0, answeredTotal: 0 };
+  return { points: 0, known: {}, listened: {}, days: {}, goalBonusDays: {}, testsDone: 0, correctTotal: 0, answeredTotal: 0, sound: true, seenBadges: null };
 }
 let state = loadState();
 function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {} }
@@ -31,20 +31,109 @@ function toast(msg) {
   el.textContent = msg; el.classList.add("show");
   clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove("show"), 2600);
 }
+/* ---------- Feiern wie bei Duolingo ---------- */
+const PRAISE = ["Great job!", "Well done!", "Excellent!", "Perfect!", "Wonderful!", "Keep going!"];
+const reducedMotion = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+let lastBigCelebration = 0;
+function jubelSound(big) {
+  if (state.sound === false) return;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    jubelSound.ctx = jubelSound.ctx || new AC();
+    const ctx = jubelSound.ctx;
+    if (ctx.state === "suspended") ctx.resume();
+    const notes = big ? [523.25, 659.25, 783.99, 1046.5] : [659.25, 783.99];
+    notes.forEach((f, i) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = "sine"; o.frequency.value = f;
+      const t = ctx.currentTime + i * 0.11;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.12, t + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+      o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.4);
+    });
+  } catch (e) { /* kein Ton, kein Problem */ }
+}
+function confetti(big) {
+  if (reducedMotion()) return;
+  const box = document.createElement("div");
+  box.className = "confetti-box"; box.setAttribute("aria-hidden", "true");
+  const colors = ["#1d5c4d", "#c98a1b", "#e4572e", "#2e86ab", "#f2c14e", "#7fb069"];
+  const n = big ? 130 : 42;
+  for (let i = 0; i < n; i++) {
+    const p = document.createElement("i");
+    p.style.left = Math.random() * 100 + "%";
+    p.style.background = colors[i % colors.length];
+    p.style.animationDelay = (Math.random() * 0.35) + "s";
+    p.style.animationDuration = (1.6 + Math.random() * 1.4) + "s";
+    p.style.transform = "rotate(" + Math.random() * 360 + "deg)";
+    if (i % 3 === 0) p.style.borderRadius = "50%";
+    box.appendChild(p);
+  }
+  document.body.appendChild(box);
+  setTimeout(() => box.remove(), 3800);
+}
+function celebrate(big, msg) {
+  if (big) lastBigCelebration = Date.now();
+  confetti(big);
+  jubelSound(big);
+  if (msg) {
+    const b = document.createElement("div");
+    b.className = "celebrate-banner" + (big ? " big" : "");
+    b.setAttribute("role", "status");
+    b.textContent = msg;
+    document.body.appendChild(b);
+    requestAnimationFrame(() => b.classList.add("show"));
+    setTimeout(() => { b.classList.remove("show"); setTimeout(() => b.remove(), 400); }, big ? 3400 : 2200);
+  }
+  const pill = document.getElementById("pointsPill");
+  if (pill) { pill.classList.remove("pulse"); void pill.offsetWidth; pill.classList.add("pulse"); }
+}
+function checkNewBadges() {
+  const got = badges().filter(b => b.got).map(b => b.name);
+  if (!Array.isArray(state.seenBadges)) { state.seenBadges = got; save(); return; }
+  const fresh = got.filter(n => !state.seenBadges.includes(n));
+  if (fresh.length) {
+    state.seenBadges = got; save();
+    const b = badges().find(x => x.name === fresh[0]);
+    setTimeout(() => celebrate(true, b.ic + " Neues Abzeichen: " + b.name + "!"), 450);
+  }
+}
 function award(n, reason) {
   if (!n) return;
+  const prevPoints = state.points, prevLevel = level().cur.name;
   state.points += n;
   const day = todayKey();
   state.days[day] = (state.days[day] || 0) + n;
-  save(); updatePill();
+  save(); updatePill(prevPoints);
   toast("⭐ +" + n + " Punkte" + (reason ? " – " + reason : ""));
+  const newLevel = level().cur.name;
+  if (newLevel !== prevLevel) {
+    setTimeout(() => celebrate(true, "🧭 Neue Etappe: " + newLevel + "!"), 350);
+  }
+  checkNewBadges();
   if (state.days[day] >= DAILY_GOAL && !state.goalBonusDays[day]) {
     state.goalBonusDays[day] = true; save();
-    setTimeout(() => { award(POINTS.goalBonus, "Tagesziel geschafft! 🎉"); }, 700);
+    setTimeout(() => {
+      celebrate(true, "🎉 Tagesziel geschafft! Great job!");
+      award(POINTS.goalBonus, "Tagesziel-Bonus");
+    }, 800);
   }
 }
-function updatePill() {
-  document.getElementById("pointsPill").textContent = "⭐ " + state.points + " Punkte";
+function updatePill(from) {
+  const el = document.getElementById("pointsPill");
+  const target = state.points;
+  if (typeof from !== "number" || from === target || reducedMotion()) {
+    el.textContent = "⭐ " + target + " Punkte"; return;
+  }
+  const t0 = performance.now(), dur = 650;
+  const step = (t) => {
+    const k = Math.min(1, (t - t0) / dur);
+    el.textContent = "⭐ " + Math.round(from + (target - from) * k) + " Punkte";
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
 }
 function streak() {
   let count = 0; const d = new Date();
@@ -375,13 +464,14 @@ function answer(btn, q) {
   if (right) {
     quiz.score += POINTS.correct; state.correctTotal++; save();
     award(POINTS.correct, "richtig!");
+    if (Date.now() - lastBigCelebration > 600) celebrate(false, null);
   } else {
     quiz.mistakes.push(q); save();
   }
   const last = quiz.i === quiz.questions.length - 1;
   document.getElementById("feedback").innerHTML = `
     <div class="feedback ${right ? "good" : "bad"}">
-      ${right ? "🎉 Richtig, sehr gut! +10 Punkte" : "Nicht ganz – kein Problem, so lernt man."}<br>
+      ${right ? "🎉 " + PRAISE[Math.floor(Math.random() * PRAISE.length)] + " Richtig! +10 Punkte" : "Nicht ganz – kein Problem, so lernt man. 🌱"}<br>
       <strong>${esc(q.s.en)}</strong><br>${esc(q.s.de)}<br>
       <span>🗣️ „${esc(q.s.pron)}“</span>
     </div>
@@ -417,6 +507,9 @@ function showResult() {
     <button type="button" class="btn secondary" id="toHome">🏠 Zur Startseite</button>
   </div>`;
   wireSentenceCards(app);
+  if (rightCount >= total - 2) setTimeout(() => celebrate(true, rightCount === total ? "🏆 Perfect! Alle richtig!" : "🌻 Well done! Test geschafft!"), 250);
+  else setTimeout(() => celebrate(false, "🌱 Gut geübt – weiter so!"), 250);
+  checkNewBadges();
   document.getElementById("again").addEventListener("click", viewTestChoice);
   document.getElementById("toHome").addEventListener("click", viewHome);
 }
@@ -473,8 +566,13 @@ function viewSuccess() {
     <h2>Fortschritt je Thema</h2>
     <div class="topic-grid">${TOPICS.map(topicCardHtml).join("")}</div>
     ${helpHtml()}
+    <p class="center"><button type="button" class="btn secondary" id="soundToggle">${state.sound === false ? "🔇 Jubel-Sound: aus – antippen zum Einschalten" : "🔔 Jubel-Sound: an – antippen zum Ausschalten"}</button></p>
     <p class="center"><button type="button" class="reset-link" id="resetAll">Fortschritt und Punkte zurücksetzen</button></p>`;
   wireTopicCards();
+  document.getElementById("soundToggle").addEventListener("click", () => {
+    state.sound = state.sound === false ? true : false; save(); viewSuccess();
+    if (state.sound) jubelSound(false);
+  });
   document.getElementById("resetAll").addEventListener("click", () => {
     if (confirm("Wirklich alle Punkte und den Fortschritt löschen?")) {
       state = defaultState(); save(); updatePill(); viewSuccess(); toast("Alles zurückgesetzt. Neuer Anfang! 🌱");

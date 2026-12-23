@@ -1,5 +1,5 @@
-// Service Worker – English unterwegs, Cache-Version v2
-const CACHE = "english-unterwegs-v2";
+// Service Worker – English unterwegs, Cache-Version v3
+const CACHE = "english-unterwegs-v3";
 const FILES = [
   ".", "index.html", "styles.css", "app.js", "data.js",
   "manifest.webmanifest", "icons/icon.svg"
