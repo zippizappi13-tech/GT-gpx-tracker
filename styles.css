@@ -415,3 +415,26 @@ body.compare #map2 .leaflet-control.gps-control {
   .stat-value { font-size: 15px; }
   .basemap-label { display: none; }
 }
+
+/* Scroll-Hinweis: Verlauf + hüpfender Pfeil, wenn unten noch
+   Inhalt liegt (Sichtbarkeit steuert app.js). Blockiert keine Taps. */
+.scroll-hint {
+  position: fixed; height: 46px;
+  display: flex; align-items: flex-end; justify-content: center;
+  background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,.97) 72%);
+  opacity: 0; pointer-events: none;
+  transition: opacity .3s ease;
+}
+.scroll-hint.show { opacity: 1; }
+.scroll-hint span {
+  color: #b45309; font-size: 26px; font-weight: 700; line-height: 1;
+  padding-bottom: 4px;
+  animation: scroll-hint-bounce 1.6s ease-in-out infinite;
+}
+@keyframes scroll-hint-bounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(5px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scroll-hint span { animation: none; }
+}

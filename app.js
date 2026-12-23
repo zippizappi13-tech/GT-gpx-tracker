@@ -1442,6 +1442,54 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       setTimeout(recenterIfFollowing, 120);
     });
 
+    /* ----- Scroll-Hinweis: unten geht es noch weiter -----
+       Weicher Verlauf plus sanft hüpfender ⌄-Pfeil in Menü-Farbe am
+       unteren Rand, nur sichtbar, wenn im ausgeklappten Panel bzw.
+       in einem Dialog (Touren/Zeichnungen/Offline/Formular) unterhalb
+       noch Inhalt liegt; am Ende angekommen verschwindet er.
+       pointer-events: none, blockiert also keine Taps. */
+    function addScrollHint(node, zIndex, extraVisible) {
+      if (!node) return;
+      var hint = document.createElement('div');
+      hint.className = 'scroll-hint';
+      hint.setAttribute('aria-hidden', 'true');
+      hint.style.zIndex = zIndex;
+      var chevron = document.createElement('span');
+      chevron.textContent = '⌄';
+      hint.appendChild(chevron);
+      document.body.appendChild(hint);
+      function update() {
+        var rect = node.getBoundingClientRect();
+        var more = !node.hidden && rect.height > 0 &&
+          node.scrollHeight - node.clientHeight - node.scrollTop > 8 &&
+          (!extraVisible || extraVisible());
+        hint.style.left = rect.left + 'px';
+        hint.style.width = rect.width + 'px';
+        hint.style.bottom = Math.max(0, window.innerHeight - rect.bottom) + 'px';
+        hint.classList.toggle('show', !!more);
+      }
+      function schedule() { requestAnimationFrame(update); }
+      node.addEventListener('scroll', update, { passive: true });
+      window.addEventListener('resize', schedule);
+      window.addEventListener('orientationchange', function () { setTimeout(update, 250); });
+      document.addEventListener('click', schedule, true);
+      if (typeof ResizeObserver === 'function') new ResizeObserver(schedule).observe(node);
+      if (typeof MutationObserver === 'function') {
+        new MutationObserver(schedule).observe(node, {
+          childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class', 'style']
+        });
+      }
+      schedule();
+      setTimeout(update, 300);
+    }
+    addScrollHint(el['panel'], 1015, function () {
+      return panelExpanded && !document.body.classList.contains('fullscreen');
+    });
+    addScrollHint(el['tours-panel'], 1210);
+    addScrollHint(el['drawings-panel'], 1210);
+    addScrollHint(el['offline-panel'], 1210);
+    addScrollHint(el['drawing-form-panel'], 1310);
+
     /* ----- Gespeicherte Touren ----- */
     var toursRenderSeq = 0;
     function viewTrack(track) {
