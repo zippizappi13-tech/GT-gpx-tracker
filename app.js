@@ -396,6 +396,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
   (function init() {
     var LDBV_ATTR = '© Bayerische Vermessungsverwaltung (LDBV), <a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>';
     var OSM_ATTR = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende';
+    var WMT_ATTR = 'Wanderwege: <a href="https://waymarkedtrails.org" target="_blank" rel="noopener">waymarkedtrails.org</a> / OpenStreetMap';
     var OFM_ATTR = '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © OpenMapTiles Data from OpenStreetMap';
 
     var map = L.map('map', { zoomControl: false, maxZoom: 20 })
@@ -439,6 +440,34 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       }
     });
 
+    /* Wanderwege (Waymarked Trails): OSM-Basiskarte plus transparentes
+       Wanderwege-Overlay in einer Kachelebene (zwei Bilder je Kachel),
+       damit sie sich wie andere Rasterkarten im Wischvergleich
+       beschneiden lässt. Nur online – kein Offline-Download. */
+    var HikingLayer = L.GridLayer.extend({
+      createTile: function (coords, done) {
+        var tile = document.createElement('div');
+        tile.style.position = 'relative';
+        var pending = 2, failed = false;
+        function img(src, overlay) {
+          var el = document.createElement('img');
+          el.alt = '';
+          el.style.position = 'absolute';
+          el.style.left = '0'; el.style.top = '0';
+          el.style.width = '256px'; el.style.height = '256px';
+          el.onload = el.onerror = function (e) {
+            if (e.type === 'error' && !overlay) failed = true;
+            if (--pending === 0) done(failed ? new Error('Kachel fehlt') : null, tile);
+          };
+          el.src = src;
+          return el;
+        }
+        tile.appendChild(img('https://tile.openstreetmap.org/' + coords.z + '/' + coords.x + '/' + coords.y + '.png', false));
+        tile.appendChild(img('https://tile.waymarkedtrails.org/hiking/' + coords.z + '/' + coords.x + '/' + coords.y + '.png', true));
+        return tile;
+      }
+    });
+
     /* Fabrik statt fester Instanzen: Wisch- und Kartenvergleich brauchen
        eigene Ebenen-Instanzen derselben Karte (eine Ebene kann nicht auf
        zwei Karten bzw. zweimal beschnitten in einer Karte liegen). */
@@ -465,6 +494,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
           }
         });
       }
+      if (key === 'hiking') return new HikingLayer({ maxZoom: 19, attribution: OSM_ATTR + ' | ' + WMT_ATTR });
       if (key === 'osmoffline' && typeof L.maplibreGL === 'function') {
         ensureVectorProtocol();
         return L.maplibreGL({

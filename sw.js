@@ -6,7 +6,7 @@
    (LDBV/OSM) werden hier NICHT gecacht – die Offline-Gebiete liegen
    in der IndexedDB und werden von app.js cache-first gelesen. */
 
-var CACHE = 'gpx-tracker-shell-v24';
+var CACHE = 'gpx-tracker-shell-v25';
 var SHELL = [
   './',
   'index.html',

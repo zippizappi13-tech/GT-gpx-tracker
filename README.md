@@ -18,6 +18,10 @@ einfach die Dateien ausliefern, z. B. über GitHub Pages.
   - ⬇ OSM (downloadbar) – OSM-Daten als Vector Tiles von
     OpenFreeMap (Style `https://tiles.openfreemap.org/styles/liberty`,
     MapLibre GL), offline speicherbar (siehe unten)
+  - Wanderwege (Waymarked Trails) – OSM-Basiskarte plus
+    transparentes Overlay
+    `https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png`
+    (nur online, kein Offline-Download)
   - OpenStreetMap als Fallback außerhalb Bayerns (nur online)
 - **Live-GPS** per `navigator.geolocation.watchPosition`
   (hohe Genauigkeit), Positionsmarker mit Genauigkeitskreis und
@@ -39,13 +43,14 @@ einfach die Dateien ausliefern, z. B. über GitHub Pages.
 - **Wischvergleich (Map-Swipe):** „↔ Wischvergleich“ zeigt zwei
   Rasterkarten (Standard: DOP20 Farbe links, DTK25 rechts) in einer
   Karte mit ziehbarem senkrechtem Trennbalken; links/rechts oben
-  auswählbar (DOP20 Farbe/Grau, DTK25, OpenStreetMap; die beiden
+  auswählbar (DOP20 Farbe/Grau, DTK25, OpenStreetMap,
+  Wanderwege; die beiden
   Vektorkarten sind hier ausgenommen, weil sich ihr Canvas nicht
   sauber beschneiden lässt).
 - **Kartenvergleich:** „▦ Kartenvergleich“ zeigt zwei Karten
   synchronisiert nebeneinander (links/rechts, auch auf dem iPhone
   im Hochformat), jede mit eigener
-  Kartenauswahl (alle sechs Karten). Schwenken/Zoomen bewegt beide;
+  Kartenauswahl (alle sieben Karten). Schwenken/Zoomen bewegt beide;
   GPS-Position und Track sind auf beiden sichtbar.
 - **Kompaktes Bedienpanel:** Standardmäßig eingeklappt, damit die
   Karte den größten Teil des Bildschirms bekommt – sichtbar sind nur
@@ -174,6 +179,8 @@ Ortungsdienste).
   © Bayerische Vermessungsverwaltung (LDBV),
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de).
   Die Attribution wird in der Karte sichtbar angezeigt.
+- Wanderwege: waymarkedtrails.org / OpenStreetMap, nur online
+  angezeigt, nicht offline gespeichert.
 - OpenStreetMap: © OpenStreetMap-Mitwirkende,
   [ODbL](https://www.openstreetmap.org/copyright). Die normalen
   OSM-Rasterkacheln werden nur online angezeigt (die OSM-Server
