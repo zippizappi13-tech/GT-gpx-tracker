@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>English unterwegs – Englisch lernen für Reisen</title>
+<meta name="description" content="Englisch lernen für Anfänger: Alltagssätze für Reisen, Pferde, Radfahren und VW-Bus. Mit kleinen Tests und Punkten.">
+<meta name="theme-color" content="#1d5c4d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="English unterwegs">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="brand-icon" aria-hidden="true">🧭</span>
+    <div><strong>English unterwegs</strong><small>Englisch für Reisen &amp; Alltag</small></div>
+  </div>
+  <div class="points-pill" id="pointsPill" aria-label="Gesammelte Punkte">⭐ 0 Punkte</div>
+</header>
+
+<main id="app" class="app"></main>
+
+<nav class="bottomnav" aria-label="Hauptmenü">
+  <button type="button" data-nav="home"><span aria-hidden="true">🏠</span>Start</button>
+  <button type="button" data-nav="topics"><span aria-hidden="true">📖</span>Lernen</button>
+  <button type="button" data-nav="test"><span aria-hidden="true">✏️</span>Test</button>
+  <button type="button" data-nav="success"><span aria-hidden="true">🏆</span>Punkte</button>
+</nav>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

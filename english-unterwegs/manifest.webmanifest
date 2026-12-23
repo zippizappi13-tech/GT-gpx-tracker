@@ -1,0 +1,19 @@
+{
+  "background_color": "#faf5ec",
+  "description": "Englisch lernen für Anfänger: Alltagssätze für Reisen, Pferde, Radfahren und VW-Bus. Mit kleinen Tests und Punkten.",
+  "display": "standalone",
+  "icons": [
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "lang": "de",
+  "name": "English unterwegs – Englisch lernen für Reisen",
+  "scope": ".",
+  "short_name": "English unterwegs",
+  "start_url": ".",
+  "theme_color": "#1d5c4d"
+}

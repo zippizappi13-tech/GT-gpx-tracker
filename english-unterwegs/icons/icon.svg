@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#1d5c4d"/>
+  <circle cx="256" cy="256" r="168" fill="#faf5ec"/>
+  <circle cx="256" cy="256" r="168" fill="none" stroke="#c98a1b" stroke-width="14"/>
+  <polygon points="256,128 300,256 256,384 212,256" fill="#c98a1b"/>
+  <polygon points="128,256 256,212 384,256 256,300" fill="#1d5c4d" opacity="0.35"/>
+  <circle cx="256" cy="256" r="26" fill="#14453a"/>
+  <text x="256" y="478" text-anchor="middle" font-family="Georgia, serif" font-size="44" fill="#faf5ec">English</text>
+</svg>
