@@ -1565,7 +1565,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
     var OFFLINE_KINDS = {
       dtk25: {
         label: 'DTK25', store: 'tiles', metaKey: 'dtk25-area', sizeM: OFFLINE.sizeM,
-        frameLabel: 'DTK offline', frameColor: '#b45309',
+        frameLabel: '⬇ DTK offline (downloadbar)', frameColor: '#b45309',
         infoId: 'offline-info', downloadId: 'btn-offline-download', deleteId: 'btn-offline-delete',
         zoomText: 'Zoom 12–17',
         items: function (center) {
@@ -1582,7 +1582,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       },
       webvektor: {
         label: 'Webkarte Vektor', store: 'vectortiles', metaKey: 'webvektor-area', sizeM: VECTOR_OFFLINE.sizeM,
-        frameLabel: 'Vektor offline', frameColor: '#1d4ed8',
+        frameLabel: '⬇ Vektor offline (downloadbar)', frameColor: '#1d4ed8',
         infoId: 'offline-vector-info', downloadId: 'btn-offline-vector-download', deleteId: 'btn-offline-vector-delete',
         zoomText: 'Zoom 10–15 inkl. Schriften und Symbole',
         items: function (center) { return vectorOfflineItems(center.lat, center.lng); },
@@ -1596,7 +1596,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       },
       osmo: {
         label: 'OSM (OpenFreeMap)', store: 'osmtile', metaKey: 'osm-area', sizeM: OSM_OFFLINE.sizeM,
-        frameLabel: 'OSM offline', frameColor: '#15803d',
+        frameLabel: '⬇ OSM offline (downloadbar)', frameColor: '#15803d',
         infoId: 'offline-osm-info', downloadId: 'btn-offline-osm-download', deleteId: 'btn-offline-osm-delete',
         zoomText: 'Zoom 10–14 inkl. Schriften und Symbole',
         parallel: OSM_OFFLINE.parallel,

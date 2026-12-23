@@ -8,21 +8,21 @@ einfach die Dateien ausliefern, z. B. über GitHub Pages.
 ## Funktionen
 
 - **Hintergrundkarten** (oben umschaltbar, Standard beim Start:
-  Webkarte Vektor)
-  - DOP20 Farbe – WMS `https://geoservices.bayern.de/od/wms/dop/v1/dop20?`, Layer `by_dop20c`
-  - DOP20 Grau – gleicher Dienst, Layer `by_dop20g`
-  - DTK25 – WMS `https://geoservices.bayern.de/od/wms/dtk/v1/dtk25?`, Layer `by_dtk25`
-  - Webkarte Vektor Bayern – Vector Tiles, Style
+  ⬇ Webkarte Vektor (downloadbar))
+  - DOP20 Farbe (nur online) – WMS `https://geoservices.bayern.de/od/wms/dop/v1/dop20?`, Layer `by_dop20c`
+  - DOP20 Grau (nur online) – gleicher Dienst, Layer `by_dop20g`
+  - ⬇ DTK25 (downloadbar) – WMS `https://geoservices.bayern.de/od/wms/dtk/v1/dtk25?`, Layer `by_dtk25`
+  - ⬇ Webkarte Vektor Bayern (downloadbar) – Vector Tiles, Style
     `https://vtod1.bayernwolke.de/styles/by_style_standard.json`
     (MapLibre GL in Leaflet eingebettet)
   - ⬇ OSM (downloadbar) – OSM-Daten als Vector Tiles von
     OpenFreeMap (Style `https://tiles.openfreemap.org/styles/liberty`,
     MapLibre GL), offline speicherbar (siehe unten)
-  - Wanderwege (Waymarked Trails) – OSM-Basiskarte plus
+  - Wanderwege (Waymarked Trails, nur online) – OSM-Basiskarte plus
     transparentes Overlay
     `https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png`
     (nur online, kein Offline-Download)
-  - OpenStreetMap als Fallback außerhalb Bayerns (nur online)
+  - OpenStreetMap (nur online) als Fallback außerhalb Bayerns
 - **Live-GPS** per `navigator.geolocation.watchPosition`
   (hohe Genauigkeit), Positionsmarker mit Genauigkeitskreis und
   Anzeige der GPS-Genauigkeit. Beim ersten GPS-Fix zentriert die
@@ -41,10 +41,10 @@ einfach die Dateien ausliefern, z. B. über GitHub Pages.
   Bildschirmmitte. Zoom-Knöpfe (+/−) gibt es
   nicht – Zoomen geht per Pinch oder Doppeltipp.
 - **Wischvergleich (Map-Swipe):** „↔ Wischvergleich“ zeigt zwei
-  Rasterkarten (Standard: DOP20 Farbe links, DTK25 rechts) in einer
+  Rasterkarten (Standard: DOP20 Farbe (nur online) links, ⬇ DTK25 (downloadbar) rechts) in einer
   Karte mit ziehbarem senkrechtem Trennbalken; links/rechts oben
-  auswählbar (DOP20 Farbe/Grau, DTK25, OpenStreetMap,
-  Wanderwege; die beiden
+  auswählbar (DOP20 Farbe/Grau (nur online), ⬇ DTK25 (downloadbar), OpenStreetMap (nur online),
+  Wanderwege (nur online); die beiden
   Vektorkarten sind hier ausgenommen, weil sich ihr Canvas nicht
   sauber beschneiden lässt).
 - **Kartenvergleich:** „▦ Kartenvergleich“ zeigt zwei Karten
@@ -77,10 +77,10 @@ einfach die Dateien ausliefern, z. B. über GitHub Pages.
 - **Wiederherstellung:** Eine laufende Aufzeichnung wird lokal
   zwischengespeichert und nach Neuladen der Seite (pausiert)
   wiederhergestellt.
-- **Offline-Gebiete (DTK25 + Webkarte Vektor + ⬇ OSM):** Über „Gebiet offline
+- **⬇ Offline-Gebiete (downloadbar: ⬇ DTK25 + ⬇ Webkarte Vektor + ⬇ OSM):** Über „Gebiet offline
   speichern“ lassen sich Gebiete um die aktuelle Kartenmitte
-  in die IndexedDB des Browsers laden – DTK25 10 × 10 km, Zoom 12–17
-  (ca. 3.300 Kacheln, grob 100 MB) und Webkarte Vektor 20 × 20 km,
+  in die IndexedDB des Browsers laden – ⬇ DTK25 (downloadbar) 10 × 10 km, Zoom 12–17
+  (ca. 3.300 Kacheln, grob 100 MB) und ⬇ Webkarte Vektor (downloadbar) 20 × 20 km,
   Zoom 10–15 inkl. Style, Sprites und Glyphen (ca. 1.130 Dateien,
   grob 100 MB; ältere 10×10-Vektor-Pakete werden beim erneuten
   Speichern nur ergänzt, nicht gelöscht) und ⬇ OSM (downloadbar)
@@ -88,17 +88,17 @@ einfach die Dateien ausliefern, z. B. über GitHub Pages.
   (ca. 260 Dateien, grob 20 MB) –
   mit Fortschrittsanzeige, Abbrechen und Nachladen nur der fehlenden
   Dateien. Alle drei Karten lesen danach zuerst aus dem lokalen Speicher
-  (DTK25 als Cache-first-Ebene, Vektor und OSM über ein eigenes
+  (⬇ DTK25 (downloadbar) als Cache-first-Ebene, ⬇ Webkarte Vektor (downloadbar) und ⬇ OSM (downloadbar) über ein eigenes
   MapLibre-Protokoll) und fallen sonst aufs Netz zurück. Je Karte
   wird ein Gebiet gehalten; erneutes Speichern an anderer Stelle
   ersetzt es nach erfolgreichem Download. Löschen geht im selben
   Panel, getrennt je Karte. Die gespeicherte Fläche wird als
-  gestrichelter Rahmen mit Beschriftung („DTK offline“ orange,
-  „Vektor offline“ blau, „OSM offline“ grün) auf der Karte angezeigt – auch im
+  gestrichelter Rahmen mit Beschriftung („⬇ DTK offline (downloadbar)“ orange,
+  „⬇ Vektor offline (downloadbar)“ blau, „⬇ OSM offline (downloadbar)“ grün) auf der Karte angezeigt – auch im
   Kartenvergleich auf beiden Hälften; im Offline-Panel abschaltbar
   („Gebietsrahmen auf der Karte anzeigen“, Standard an). Nach einem
   Neuladen ohne Netz (Flugmodus) sind die Pakete automatisch wieder
-  da: einfach oben DTK25, Webkarte Vektor bzw. ⬇ OSM (downloadbar) wählen.
+  da: einfach oben ⬇ DTK25 (downloadbar), ⬇ Webkarte Vektor (downloadbar) bzw. ⬇ OSM (downloadbar) wählen.
 - **Zeichnen + KML:** Über „✏ Zeichnen“ Linie, Fläche oder Punkt per
   Tipp auf die Karte setzen (mit Vorschau, Länge/Fläche und
   „Punkt zurück“), dann im Formular Name, **Kategorie** (z. B.
@@ -175,13 +175,13 @@ Ortungsdienste).
 
 ## Lizenz- und Attributionshinweise
 
-- DOP20, DTK25 und Webkarte Vektor Bayern:
+- DOP20 (nur online), ⬇ DTK25 (downloadbar) und ⬇ Webkarte Vektor Bayern (downloadbar):
   © Bayerische Vermessungsverwaltung (LDBV),
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de).
   Die Attribution wird in der Karte sichtbar angezeigt.
-- Wanderwege: waymarkedtrails.org / OpenStreetMap, nur online
+- Wanderwege (nur online): waymarkedtrails.org / OpenStreetMap, nur online
   angezeigt, nicht offline gespeichert.
-- OpenStreetMap: © OpenStreetMap-Mitwirkende,
+- OpenStreetMap (nur online): © OpenStreetMap-Mitwirkende,
   [ODbL](https://www.openstreetmap.org/copyright). Die normalen
   OSM-Rasterkacheln werden nur online angezeigt (die OSM-Server
   verbieten Bulk-Download/Offline).

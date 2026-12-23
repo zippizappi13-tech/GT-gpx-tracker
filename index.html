@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GPX-Tracker</title>
-<meta name="description" content="GPX-Tracker mit Live-GPS und Hintergrundkarten der Bayerischen Vermessungsverwaltung (LDBV): DOP20, DTK25 und Webkarte Vektor Bayern.">
+<meta name="description" content="GPX-Tracker mit Live-GPS und Hintergrundkarten der Bayerischen Vermessungsverwaltung (LDBV): DOP20 (nur online), ⬇ DTK25 (downloadbar) und ⬇ Webkarte Vektor Bayern (downloadbar).">
 <meta name="theme-color" content="#14532d">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -27,33 +27,33 @@
   <div class="title">GPX-Tracker</div>
   <label class="basemap-label" for="basemap">Hintergrundkarte</label>
   <select id="basemap" aria-label="Hintergrundkarte wählen">
-    <option value="dop20c">DOP20 Farbe (LDBV)</option>
-    <option value="dop20g">DOP20 Grau (LDBV)</option>
-    <option value="dtk25">DTK25 (LDBV)</option>
-    <option value="webvektor" selected>Webkarte Vektor (LDBV)</option>
+    <option value="dop20c">DOP20 Farbe (LDBV, nur online)</option>
+    <option value="dop20g">DOP20 Grau (LDBV, nur online)</option>
+    <option value="dtk25">⬇ DTK25 (downloadbar, LDBV)</option>
+    <option value="webvektor" selected>⬇ Webkarte Vektor (downloadbar, LDBV)</option>
     <option value="osmoffline">⬇ OSM (downloadbar)</option>
-      <option value="hiking">Wanderwege (Waymarked Trails)</option>
-    <option value="osm">OpenStreetMap</option>
+      <option value="hiking">Wanderwege (Waymarked Trails, nur online)</option>
+    <option value="osm">OpenStreetMap (nur online)</option>
   </select>
 </header>
 
 <div id="swipe-bar" class="compare-bar" hidden>
   <label>Links
     <select id="swipe-left" aria-label="Karte links im Wischvergleich">
-      <option value="dop20c" selected>DOP20 Farbe</option>
-      <option value="dop20g">DOP20 Grau</option>
-      <option value="dtk25">DTK25</option>
-      <option value="osm">OpenStreetMap</option>
-      <option value="hiking">Wanderwege (Waymarked Trails)</option>
+      <option value="dop20c" selected>DOP20 Farbe (nur online)</option>
+      <option value="dop20g">DOP20 Grau (nur online)</option>
+      <option value="dtk25">⬇ DTK25 (downloadbar)</option>
+      <option value="osm">OpenStreetMap (nur online)</option>
+      <option value="hiking">Wanderwege (Waymarked Trails, nur online)</option>
     </select>
   </label>
   <label>Rechts
     <select id="swipe-right" aria-label="Karte rechts im Wischvergleich">
-      <option value="dop20c">DOP20 Farbe</option>
-      <option value="dop20g">DOP20 Grau</option>
-      <option value="dtk25" selected>DTK25</option>
-      <option value="osm">OpenStreetMap</option>
-      <option value="hiking">Wanderwege (Waymarked Trails)</option>
+      <option value="dop20c">DOP20 Farbe (nur online)</option>
+      <option value="dop20g">DOP20 Grau (nur online)</option>
+      <option value="dtk25" selected>⬇ DTK25 (downloadbar)</option>
+      <option value="osm">OpenStreetMap (nur online)</option>
+      <option value="hiking">Wanderwege (Waymarked Trails, nur online)</option>
     </select>
   </label>
   <span class="compare-hint">Balken ziehen</span>
@@ -62,24 +62,24 @@
 <div id="compare-bar" class="compare-bar" hidden>
   <label>Links
     <select id="compare-1" aria-label="Linke Karte im Kartenvergleich">
-      <option value="dop20c" selected>DOP20 Farbe</option>
-      <option value="dop20g">DOP20 Grau</option>
-      <option value="dtk25">DTK25</option>
-      <option value="webvektor">Webkarte Vektor</option>
+      <option value="dop20c" selected>DOP20 Farbe (nur online)</option>
+      <option value="dop20g">DOP20 Grau (nur online)</option>
+      <option value="dtk25">⬇ DTK25 (downloadbar)</option>
+      <option value="webvektor">⬇ Webkarte Vektor (downloadbar)</option>
       <option value="osmoffline">⬇ OSM (downloadbar)</option>
-      <option value="hiking">Wanderwege (Waymarked Trails)</option>
-      <option value="osm">OpenStreetMap</option>
+      <option value="hiking">Wanderwege (Waymarked Trails, nur online)</option>
+      <option value="osm">OpenStreetMap (nur online)</option>
     </select>
   </label>
   <label>Rechts
     <select id="compare-2" aria-label="Rechte Karte im Kartenvergleich">
-      <option value="dop20c">DOP20 Farbe</option>
-      <option value="dop20g">DOP20 Grau</option>
-      <option value="dtk25" selected>DTK25</option>
-      <option value="webvektor">Webkarte Vektor</option>
+      <option value="dop20c">DOP20 Farbe (nur online)</option>
+      <option value="dop20g">DOP20 Grau (nur online)</option>
+      <option value="dtk25" selected>⬇ DTK25 (downloadbar)</option>
+      <option value="webvektor">⬇ Webkarte Vektor (downloadbar)</option>
       <option value="osmoffline">⬇ OSM (downloadbar)</option>
-      <option value="hiking">Wanderwege (Waymarked Trails)</option>
-      <option value="osm">OpenStreetMap</option>
+      <option value="hiking">Wanderwege (Waymarked Trails, nur online)</option>
+      <option value="osm">OpenStreetMap (nur online)</option>
     </select>
   </label>
   <span class="compare-hint">synchron</span>
@@ -110,7 +110,7 @@
     <button id="btn-follow" type="button" aria-pressed="true">Karte folgt: an</button>
     <button id="btn-tours" type="button">Gespeicherte Touren</button>
     <button id="btn-fullscreen" type="button" aria-pressed="false">⛶ Vollbild</button>
-    <button id="btn-offline" type="button">⬇ Gebiet offline speichern</button>
+    <button id="btn-offline" type="button">⬇ Gebiet offline speichern (downloadbare Karten)</button>
     <button id="btn-swipe" type="button" aria-pressed="false">↔ Wischvergleich</button>
     <button id="btn-compare" type="button" aria-pressed="false">▦ Kartenvergleich</button>
     <button id="btn-draw" type="button" aria-pressed="false">✏ Zeichnen</button>
@@ -189,7 +189,7 @@
 
 <section id="offline-panel" aria-label="Offline-Gebiete" hidden>
   <div class="tours-head">
-    <h2>Offline-Gebiete</h2>
+    <h2>⬇ Offline-Gebiete (downloadbar)</h2>
     <button id="btn-close-offline" type="button">Schließen</button>
   </div>
   <div id="offline-progress-wrap" hidden>
@@ -199,28 +199,28 @@
       <button id="btn-offline-cancel" type="button" hidden>Download abbrechen</button>
     </div>
   </div>
-  <p class="hint">Nach dem Speichern sind die Gebiete auch nach einem Neuladen ohne Netz (Flugmodus) automatisch wieder da: einfach oben in der Kartenauswahl <strong>DTK25</strong>, <strong>Webkarte Vektor</strong> bzw. <strong>⬇ OSM (downloadbar)</strong> wählen – die Karten laden dann aus dem lokalen Speicher. Der gestrichelte Rahmen auf der Karte zeigt die offline verfügbare Fläche.</p>
+  <p class="hint">Nach dem Speichern sind die Gebiete auch nach einem Neuladen ohne Netz (Flugmodus) automatisch wieder da: einfach oben in der Kartenauswahl <strong>⬇ DTK25 (downloadbar)</strong>, <strong>⬇ Webkarte Vektor (downloadbar)</strong> bzw. <strong>⬇ OSM (downloadbar)</strong> wählen – die Karten laden dann aus dem lokalen Speicher. Der gestrichelte Rahmen auf der Karte zeigt die offline verfügbare Fläche.</p>
   <label class="offline-frames-label"><input type="checkbox" id="offline-frames-toggle" checked> Gebietsrahmen auf der Karte anzeigen</label>
-  <h3>DTK25</h3>
+  <h3>⬇ DTK25 (downloadbar)</h3>
   <p id="offline-info">Noch kein DTK25-Gebiet gespeichert.</p>
   <div class="tour-actions">
-    <button id="btn-offline-download" class="primary" type="button">⬇ DTK25-Gebiet speichern</button>
+    <button id="btn-offline-download" class="primary" type="button">⬇ DTK25-Gebiet speichern (downloadbar)</button>
     <button id="btn-offline-delete" class="danger" type="button" hidden>DTK25-Gebiet löschen</button>
   </div>
-  <h3>Webkarte Vektor</h3>
+  <h3>⬇ Webkarte Vektor (downloadbar)</h3>
   <p id="offline-vector-info">Noch kein Vektor-Gebiet gespeichert.</p>
   <div class="tour-actions">
-    <button id="btn-offline-vector-download" class="primary" type="button">⬇ Vektor-Gebiet speichern</button>
+    <button id="btn-offline-vector-download" class="primary" type="button">⬇ Vektor-Gebiet speichern (downloadbar)</button>
     <button id="btn-offline-vector-delete" class="danger" type="button" hidden>Vektor-Gebiet löschen</button>
   </div>
   <h3>⬇ OSM (downloadbar)</h3>
   <p id="offline-osm-info">Noch kein OSM-Gebiet gespeichert.</p>
   <div class="tour-actions">
-    <button id="btn-offline-osm-download" class="primary" type="button">⬇ OSM-Gebiet speichern</button>
+    <button id="btn-offline-osm-download" class="primary" type="button">⬇ OSM-Gebiet speichern (downloadbar)</button>
     <button id="btn-offline-osm-delete" class="danger" type="button" hidden>OSM-Gebiet löschen</button>
   </div>
-  <p class="hint">Die Karte „Wanderwege (Waymarked Trails)“ ist nur online verfügbar und wird nicht heruntergeladen.</p>
-  <p class="hint">Gespeichert wird um die aktuelle Kartenmitte: DTK25 10 × 10 km, Zoom 12–17 (ca. 100 MB), Webkarte Vektor 20 × 20 km bis Zoom 15 inkl. Schriften/Symbole (ca. 100 MB), OSM (OpenFreeMap) 20 × 20 km bis Zoom 14 inkl. Schriften/Symbole (ca. 20 MB) – am besten im WLAN laden. Danach sind die Karten dort ohne Netz verfügbar. Tipp: Website zum Home-Bildschirm hinzufügen, dann behält iOS den Speicher zuverlässiger.</p>
+  <p class="hint">Die Karte „Wanderwege (Waymarked Trails, nur online)“ ist nur online verfügbar und wird nicht heruntergeladen.</p>
+  <p class="hint">Gespeichert wird um die aktuelle Kartenmitte: ⬇ DTK25 (downloadbar) 10 × 10 km, Zoom 12–17 (ca. 100 MB), ⬇ Webkarte Vektor (downloadbar) 20 × 20 km bis Zoom 15 inkl. Schriften/Symbole (ca. 100 MB), ⬇ OSM (downloadbar, OpenFreeMap) 20 × 20 km bis Zoom 14 inkl. Schriften/Symbole (ca. 20 MB) – am besten im WLAN laden. Danach sind die Karten dort ohne Netz verfügbar. Tipp: Website zum Home-Bildschirm hinzufügen, dann behält iOS den Speicher zuverlässiger.</p>
 </section>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
