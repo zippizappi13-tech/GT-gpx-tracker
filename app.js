@@ -2143,6 +2143,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
     }
 
     function setDrawMode(on) {
+      if (on) collapsePanel(); // Karte sichtbar machen
       draw.active = on;
       el['btn-draw'].setAttribute('aria-pressed', on ? 'true' : 'false');
       el['draw-bar'].hidden = !on;

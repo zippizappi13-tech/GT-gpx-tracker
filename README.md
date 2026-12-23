@@ -64,7 +64,7 @@ einfach die Dateien ausliefern, z. B. über GitHub Pages.
   der Zustand wird gemerkt. Ausgeklappt ist das Panel höchstens
   68 % des Bildschirms hoch und scrollt innen, oben bleibt immer
   Karte sichtbar; die Menü-Taste klebt am Panelkopf und bleibt
-  immer erreichbar. Beim Einschalten von Wisch-/Kartenvergleich
+  immer erreichbar. Beim Einschalten von Wisch-/Kartenvergleich und beim Zeichnen
   klappt das Panel automatisch ein. Die GPS-Zentrierung
   berücksichtigt die jeweilige Panelhöhe (sichtbare Kartenmitte).
 - **Vollbild:** Nur eine schmale, halbtransparente Leiste unten

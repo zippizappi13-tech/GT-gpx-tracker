@@ -8,7 +8,7 @@
   --panel-h: 180px;
   /* Panel nie höher als 68 % des Bildschirms und nie bis unter
      Kopf-/Vergleichsleiste: oben bleibt immer Karte sichtbar. */
-  --panel-max-h: min(68dvh, calc(100dvh - var(--chrome-top) - 24px));
+  --panel-max-h: min(68dvh, calc(100dvh - var(--chrome-top) - 80px));
 }
 html, body {
   margin: 0; padding: 0; height: 100%;
@@ -74,6 +74,12 @@ body.fullscreen .compare-bar { top: calc(8px + env(safe-area-inset-top)); right:
   .compare-bar select { padding: 6px 4px; text-overflow: ellipsis; }
   .compare-hint { display: none; }
   body.fullscreen .compare-bar { right: 8px; top: calc(58px + env(safe-area-inset-top)); }
+  /* Zeichenleiste hat mehr Knöpfe: darf umbrechen statt überzulaufen.
+     Ihre echte Höhe misst app.js (--chrome-top), Panel und
+     Menü-Taste bleiben darunter frei. */
+  #draw-bar { flex-wrap: wrap; }
+  #draw-bar label { flex: 1 1 130px; }
+  #draw-bar button { flex: 1 1 auto; min-height: 44px; padding: 8px 10px; font-size: 15px; }
 }
 
 /* ----- Wischvergleich: Trennbalken ----- */
