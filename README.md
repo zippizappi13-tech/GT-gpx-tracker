@@ -129,6 +129,9 @@ einfach die Dateien ausliefern, z. B. über GitHub Pages.
   GeoSearch der Wikipedia-API (`de.wikipedia.org/w/api.php`,
   `generator=geosearch`, Radius 5.000 m, max. 50 Artikel), kein
   API-Key. Nur online, nichts davon wird offline gespeichert.
+  Solange Wikipedia-Orte eingeschaltet sind, ist der Knopf
+  „Aufzeichnung starten“ ausgeblendet (außer eine Aufzeichnung
+  läuft oder pausiert).
 - **PWA:** `manifest.webmanifest` + Service Worker, der die komplette
   App-Shell inklusive der CDN-Bibliotheken (Leaflet, MapLibre GL)
   cached, damit die App auch im Flugmodus neu geladen werden kann;

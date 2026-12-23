@@ -959,6 +959,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
     }
     function setWikipedia(on) {
       wikipedia.active = on;
+      document.body.classList.toggle('wikipedia', on);
       if (!on) {
         wikipedia.requestId++; // laufende Antwort verwerfen
         wikipedia.loading = false;
