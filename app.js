@@ -473,7 +473,6 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
        zwei Karten bzw. zweimal beschnitten in einer Karte liegen). */
     function makeBasemap(key) {
       if (key === 'dop20c') return wms('https://geoservices.bayern.de/od/wms/dop/v1/dop20?', 'by_dop20c');
-      if (key === 'dop20g') return wms('https://geoservices.bayern.de/od/wms/dop/v1/dop20?', 'by_dop20g');
       if (key === 'dtk25') return new DtkLayer({
         minNativeZoom: OFFLINE.minZoom, maxNativeZoom: OFFLINE.maxZoom,
         maxZoom: 20, attribution: LDBV_ATTR
@@ -648,6 +647,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
     var currentBaseKey = 'webvektor';
     var basemapSelect = document.getElementById('basemap');
     function setBasemap(key) {
+      if (['dop20c', 'dtk25', 'webvektor', 'osmoffline', 'hiking', 'osm'].indexOf(key) < 0) key = 'webvektor';
       if (!makeBasemap(key) && key !== 'osm') {
         showMessage('Die Vektorkarte konnte nicht geladen werden (WebGL/MapLibre nicht verfügbar). Es wird OpenStreetMap gezeigt.', 8000);
         key = 'osm';

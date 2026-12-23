@@ -10,7 +10,6 @@ einfach die Dateien ausliefern, z. B. über GitHub Pages.
 - **Hintergrundkarten** (oben umschaltbar, Standard beim Start:
   ⬇ Webkarte Vektor (downloadbar))
   - DOP20 Farbe (nur online) – WMS `https://geoservices.bayern.de/od/wms/dop/v1/dop20?`, Layer `by_dop20c`
-  - DOP20 Grau (nur online) – gleicher Dienst, Layer `by_dop20g`
   - ⬇ DTK25 (downloadbar) – WMS `https://geoservices.bayern.de/od/wms/dtk/v1/dtk25?`, Layer `by_dtk25`
   - ⬇ Webkarte Vektor Bayern (downloadbar) – Vector Tiles, Style
     `https://vtod1.bayernwolke.de/styles/by_style_standard.json`
@@ -43,14 +42,14 @@ einfach die Dateien ausliefern, z. B. über GitHub Pages.
 - **Wischvergleich (Map-Swipe):** „↔ Wischvergleich“ zeigt zwei
   Rasterkarten (Standard: DOP20 Farbe (nur online) links, ⬇ DTK25 (downloadbar) rechts) in einer
   Karte mit ziehbarem senkrechtem Trennbalken; links/rechts oben
-  auswählbar (DOP20 Farbe/Grau (nur online), ⬇ DTK25 (downloadbar), OpenStreetMap (nur online),
+  auswählbar (DOP20 Farbe (nur online), ⬇ DTK25 (downloadbar), OpenStreetMap (nur online),
   Wanderwege (nur online); die beiden
   Vektorkarten sind hier ausgenommen, weil sich ihr Canvas nicht
   sauber beschneiden lässt).
 - **Kartenvergleich:** „▦ Kartenvergleich“ zeigt zwei Karten
   synchronisiert nebeneinander (links/rechts, auch auf dem iPhone
   im Hochformat), jede mit eigener
-  Kartenauswahl (alle sieben Karten). Schwenken/Zoomen bewegt beide;
+  Kartenauswahl (alle sechs Karten). Schwenken/Zoomen bewegt beide;
   GPS-Position und Track sind auf beiden sichtbar.
 - **Kompaktes Bedienpanel:** Standardmäßig eingeklappt, damit die
   Karte den größten Teil des Bildschirms bekommt – sichtbar sind nur
