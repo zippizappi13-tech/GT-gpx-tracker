@@ -826,7 +826,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
     var gpsButtons = [];
 
     var el = {};
-    ['panel', 'btn-panel-toggle', 'panel-toggle-label',
+    ['panel', 'btn-panel-toggle', 'panel-toggle-chevron',
      'message', 'stat-distance', 'stat-duration', 'stat-speed', 'stat-avg-speed', 'stat-ele',
      'stat-ascent', 'stat-accuracy', 'stat-status', 'btn-start', 'btn-pause', 'btn-resume',
      'btn-finish', 'btn-discard', 'btn-follow', 'btn-tours', 'tours-panel',
@@ -1383,7 +1383,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       document.body.classList.toggle('panel-collapsed', !panelExpanded);
       el['btn-panel-toggle'].setAttribute('aria-expanded', panelExpanded ? 'true' : 'false');
       el['btn-panel-toggle'].setAttribute('aria-label', panelExpanded ? 'Menü ausblenden' : 'Menü anzeigen');
-      el['panel-toggle-label'].textContent = panelExpanded ? '⌄ Menü' : '⌃ Menü';
+      el['panel-toggle-chevron'].textContent = panelExpanded ? '⌄' : '⌃';
     }
     applyPanelExpanded();
     function collapsePanel() {
