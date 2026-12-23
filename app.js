@@ -275,6 +275,76 @@ function vectorKeyForUrl(url) {
   return null;
 }
 
+/* ----- Offline-Paket OSM über OpenFreeMap -----
+   Die OSM-eigenen Kachelserver verbieten Bulk-Download/Offline.
+   OpenFreeMap liefert dieselben OSM-Daten als Vektorkacheln und
+   erlaubt Offline-Downloads bis 3.000 Kacheln und 50 MB pro
+   Download, max. 4 parallele Requests. 20×20 km, Zoom 10–14
+   (darüber Overzoom), dazu Style, TileJSON, Sprites, Glyphen
+   (lateinische Bereiche) und die Natural-Earth-Rasterkacheln
+   der niedrigen Zoomstufen. Die Planet-Version in der Kachel-URL
+   wechselt wöchentlich; sie wird beim Download aus dem TileJSON
+   gelesen, der Offline-Schlüssel ist versionsunabhängig. */
+var OSM_OFFLINE = {
+  sizeM: 20000, minZoom: 10, maxZoom: 14,
+  base: 'https://tiles.openfreemap.org',
+  styleUrl: 'https://tiles.openfreemap.org/styles/liberty',
+  tileJsonUrl: 'https://tiles.openfreemap.org/planet',
+  spriteBase: 'https://tiles.openfreemap.org/sprites/ofm_f384/ofm',
+  fonts: ['Noto Sans Regular', 'Noto Sans Italic', 'Noto Sans Bold'],
+  glyphRanges: ['0-255', '256-511'],
+  avgTileBytes: 80000, // Schätzwert Vektorkachel, für die Größenangabe
+  maxTiles: 3000, maxBytes: 50 * 1048576, parallel: 4 // OpenFreeMap-Limits
+};
+
+function osmOfflineItems(centerLat, centerLng, tileTemplate) {
+  var items = [];
+  tilesForArea(centerLat, centerLng, OSM_OFFLINE.sizeM, OSM_OFFLINE.minZoom, OSM_OFFLINE.maxZoom)
+    .forEach(function (t) {
+      items.push({
+        key: 'tile/' + t.z + '/' + t.x + '/' + t.y,
+        url: tileTemplate.replace('{z}', t.z).replace('{x}', t.x).replace('{y}', t.y)
+      });
+    });
+  tilesForArea(centerLat, centerLng, OSM_OFFLINE.sizeM, 0, 6).forEach(function (t) {
+    items.push({
+      key: 'ne/' + t.z + '/' + t.x + '/' + t.y,
+      url: OSM_OFFLINE.base + '/natural_earth/ne2sr/' + t.z + '/' + t.x + '/' + t.y + '.png'
+    });
+  });
+  items.push({ key: 'asset/style', url: OSM_OFFLINE.styleUrl });
+  items.push({ key: 'asset/tilejson', url: OSM_OFFLINE.tileJsonUrl });
+  ['', '@2x'].forEach(function (suffix) {
+    ['json', 'png'].forEach(function (ext) {
+      items.push({ key: 'asset/sprite' + suffix + '.' + ext, url: OSM_OFFLINE.spriteBase + suffix + '.' + ext });
+    });
+  });
+  OSM_OFFLINE.fonts.forEach(function (font) {
+    OSM_OFFLINE.glyphRanges.forEach(function (range) {
+      items.push({
+        key: 'glyph/' + font + '/' + range,
+        url: OSM_OFFLINE.base + '/fonts/' + encodeURIComponent(font) + '/' + range + '.pbf'
+      });
+    });
+  });
+  return items;
+}
+
+/* URL einer MapLibre-Anfrage auf den OSM-Offline-Schlüssel abbilden. */
+function osmKeyForUrl(url) {
+  var m = /\/planet\/[^/]+\/(\d+)\/(\d+)\/(\d+)\.pbf/.exec(url);
+  if (m) return 'tile/' + m[1] + '/' + m[2] + '/' + m[3];
+  m = /\/natural_earth\/ne2sr\/(\d+)\/(\d+)\/(\d+)\.png/.exec(url);
+  if (m) return 'ne/' + m[1] + '/' + m[2] + '/' + m[3];
+  if (/\/styles\/liberty($|\?)/.test(url)) return 'asset/style';
+  if (/\/planet($|\?)/.test(url)) return 'asset/tilejson';
+  m = /\/sprites\/ofm_f384\/ofm(@2x)?\.(json|png)/.exec(url);
+  if (m) return 'asset/sprite' + (m[1] || '') + '.' + m[2];
+  m = /\/fonts\/([^/]+)\/(\d+-\d+)\.pbf/.exec(url);
+  if (m) return 'glyph/' + decodeURIComponent(m[1]) + '/' + m[2];
+  return null;
+}
+
 /* WMS-GetMap-URL für genau eine 256-px-Kachel in EPSG:3857. */
 function dtkTileUrl(z, x, y) {
   var origin = 20037508.342789244; // halber Erdumfang in Web-Mercator-Metern
@@ -317,7 +387,7 @@ function swipeClipRect(nw, se, ratio) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { haversineM: haversineM, computeStats: computeStats, shouldAcceptPoint: shouldAcceptPoint, buildGpx: buildGpx, escapeXml: escapeXml, tilesForArea: tilesForArea, dtkTileUrl: dtkTileUrl, tileKey: tileKey, offlineAreaBounds: offlineAreaBounds, OFFLINE: OFFLINE, clampRatio: clampRatio, swipeClipRect: swipeClipRect, VECTOR_OFFLINE: VECTOR_OFFLINE, vectorOfflineItems: vectorOfflineItems, vectorKeyForUrl: vectorKeyForUrl, lineLengthM: lineLengthM, polygonAreaM2: polygonAreaM2, buildKml: buildKml, drawingLabelText: drawingLabelText, DRAWING_CATEGORIES: DRAWING_CATEGORIES, visibleCenterOffsetY: visibleCenterOffsetY };
+  module.exports = { haversineM: haversineM, computeStats: computeStats, shouldAcceptPoint: shouldAcceptPoint, buildGpx: buildGpx, escapeXml: escapeXml, tilesForArea: tilesForArea, dtkTileUrl: dtkTileUrl, tileKey: tileKey, offlineAreaBounds: offlineAreaBounds, OFFLINE: OFFLINE, clampRatio: clampRatio, swipeClipRect: swipeClipRect, VECTOR_OFFLINE: VECTOR_OFFLINE, vectorOfflineItems: vectorOfflineItems, vectorKeyForUrl: vectorKeyForUrl, OSM_OFFLINE: OSM_OFFLINE, osmOfflineItems: osmOfflineItems, osmKeyForUrl: osmKeyForUrl, lineLengthM: lineLengthM, polygonAreaM2: polygonAreaM2, buildKml: buildKml, drawingLabelText: drawingLabelText, DRAWING_CATEGORIES: DRAWING_CATEGORIES, visibleCenterOffsetY: visibleCenterOffsetY };
 }
 
 /* ---------- Browser-App ---------- */
@@ -326,6 +396,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
   (function init() {
     var LDBV_ATTR = '© Bayerische Vermessungsverwaltung (LDBV), <a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>';
     var OSM_ATTR = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende';
+    var OFM_ATTR = '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © OpenMapTiles Data from OpenStreetMap';
 
     var map = L.map('map', { zoomControl: false, maxZoom: 20 })
       .setView([48.1372, 11.5756], 12); // München als Startansicht
@@ -388,6 +459,22 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
           interactive: false,
           transformRequest: function (url) {
             if (url.indexOf(VECTOR_OFFLINE.base) === 0) {
+              return { url: 'gpxoffline://' + url };
+            }
+            return { url: url };
+          }
+        });
+      }
+      if (key === 'osmoffline' && typeof L.maplibreGL === 'function') {
+        ensureVectorProtocol();
+        return L.maplibreGL({
+          // OSM-Daten als Vektorkacheln von OpenFreeMap, cache-first
+          // aus dem Offline-Speicher (downloadbar), sonst Netz.
+          style: 'gpxoffline://' + OSM_OFFLINE.styleUrl,
+          attribution: OFM_ATTR,
+          interactive: false,
+          transformRequest: function (url) {
+            if (url.indexOf(OSM_OFFLINE.base) === 0) {
               return { url: 'gpxoffline://' + url };
             }
             return { url: url };
@@ -532,13 +619,13 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
     var basemapSelect = document.getElementById('basemap');
     function setBasemap(key) {
       if (!makeBasemap(key) && key !== 'osm') {
-        showMessage('Die Webkarte Vektor konnte nicht geladen werden (WebGL/MapLibre nicht verfügbar). Es wird OpenStreetMap gezeigt.', 8000);
+        showMessage('Die Vektorkarte konnte nicht geladen werden (WebGL/MapLibre nicht verfügbar). Es wird OpenStreetMap gezeigt.', 8000);
         key = 'osm';
       }
       currentBaseKey = key;
       basemapSelect.value = key;
       if (swipe.active) { // im Wischvergleich steuert die Hauptauswahl die linke Seite
-        if (key !== 'webvektor') {
+        if (key !== 'webvektor' && key !== 'osmoffline') {
           el['swipe-left'].value = key;
           setSwipeSide('left', key);
         }
@@ -575,7 +662,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
     function openDb() {
       if (!dbPromise) {
         dbPromise = new Promise(function (resolve, reject) {
-          var req = indexedDB.open('gpx-tracker', 4);
+          var req = indexedDB.open('gpx-tracker', 5);
           req.onupgradeneeded = function () {
             var db = req.result;
             if (!db.objectStoreNames.contains('tracks')) db.createObjectStore('tracks', { keyPath: 'id' });
@@ -584,6 +671,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
             if (!db.objectStoreNames.contains('offline')) db.createObjectStore('offline', { keyPath: 'key' });
             if (!db.objectStoreNames.contains('vectortiles')) db.createObjectStore('vectortiles', { keyPath: 'key' });
             if (!db.objectStoreNames.contains('drawings')) db.createObjectStore('drawings', { keyPath: 'id' });
+            if (!db.objectStoreNames.contains('osmtile')) db.createObjectStore('osmtile', { keyPath: 'key' });
           };
           req.onsuccess = function () { resolve(req.result); };
           req.onerror = function () { reject(req.error); };
@@ -633,6 +721,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
      'offline-info', 'offline-progress-wrap', 'offline-progress', 'offline-progress-text',
      'btn-offline-download', 'btn-offline-cancel', 'btn-offline-delete',
      'offline-vector-info', 'btn-offline-vector-download', 'btn-offline-vector-delete',
+     'offline-osm-info', 'btn-offline-osm-download', 'btn-offline-osm-delete',
      'offline-frames-toggle',
      'btn-swipe', 'btn-compare', 'swipe-bar', 'compare-bar', 'swipe-left',
      'swipe-right', 'compare-1', 'compare-2', 'swipe-divider', 'map2',
@@ -1416,9 +1505,11 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       vectorProtocolReady = true;
       maplibregl.addProtocol('gpxoffline', function (params, abortController) {
         var original = params.url.replace(/^gpxoffline:\/\//, '');
-        var key = vectorKeyForUrl(original);
+        var isOsm = original.indexOf(OSM_OFFLINE.base) === 0;
+        var key = isOsm ? osmKeyForUrl(original) : vectorKeyForUrl(original);
+        var store = isOsm ? 'osmtile' : 'vectortiles';
         function toData(blob) {
-          if (/\.json($|\?)/.test(original)) {
+          if (/\.json($|\?)/.test(original) || key === 'asset/style' || key === 'asset/tilejson' || (key && key.indexOf('asset/tilejson-') === 0)) {
             return blob.text().then(function (text) { return { data: JSON.parse(text) }; });
           }
           return blob.arrayBuffer().then(function (buf) { return { data: buf }; });
@@ -1431,7 +1522,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
             }).then(toData);
         }
         if (!key) return fromNetwork();
-        return dbGet('vectortiles', key).then(function (rec) {
+        return dbGet(store, key).then(function (rec) {
           if (rec && rec.blob) return toData(rec.blob);
           return fromNetwork();
         }).catch(function (err) {
@@ -1472,6 +1563,33 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
           if (currentBaseKey === 'webvektor' && !swipe.active) setBasemap('webvektor');
           if (compare.active && el['compare-2'].value === 'webvektor') setCompareBase2('webvektor');
         }
+      },
+      osmo: {
+        label: 'OSM (OpenFreeMap)', store: 'osmtile', metaKey: 'osm-area', sizeM: OSM_OFFLINE.sizeM,
+        frameLabel: 'OSM offline', frameColor: '#15803d',
+        infoId: 'offline-osm-info', downloadId: 'btn-offline-osm-download', deleteId: 'btn-offline-osm-delete',
+        zoomText: 'Zoom 10–14 inkl. Schriften und Symbole',
+        parallel: OSM_OFFLINE.parallel,
+        items: function (center) {
+          // Aktuelle Planet-Version aus dem TileJSON holen (wechselt
+          // wöchentlich), dann Kachel-URLs daraus bauen.
+          return fetch(OSM_OFFLINE.tileJsonUrl).then(function (res) {
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return res.json();
+          }).then(function (tj) {
+            var template = tj && tj.tiles && tj.tiles[0];
+            if (!template) throw new Error('Kein Kachel-Template im TileJSON');
+            var items = osmOfflineItems(center.lat, center.lng, template);
+            if (items.length > OSM_OFFLINE.maxTiles) throw new Error('OpenFreeMap-Limit überschritten');
+            return items;
+          });
+        },
+        estimateBytes: function (items) { return items.length * OSM_OFFLINE.avgTileBytes; },
+        validate: function (blob) { return blob && blob.size > 0; },
+        onDone: function () {
+          if (currentBaseKey === 'osmoffline' && !swipe.active) setBasemap('osmoffline');
+          if (compare.active && el['compare-2'].value === 'osmoffline') setCompareBase2('osmoffline');
+        }
       }
     };
 
@@ -1482,7 +1600,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
        wo gecachte Kacheln vorhanden sind. Standardmäßig an, im
        Offline-Panel abschaltbar. Rahmen sind nicht interaktiv und
        blockieren weder Tippen noch Zeichnen. */
-    var offlineAreas = { dtk25: null, webvektor: null };
+    var offlineAreas = { dtk25: null, webvektor: null, osmo: null };
     var showOfflineFrames = true;
     try { showOfflineFrames = localStorage.getItem('gpx-offline-frames') !== '0'; } catch (e) { /* ignorieren */ }
 
@@ -1572,16 +1690,16 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       if (offlineState.running) return;
       var cfg = OFFLINE_KINDS[kind];
       var center = map.getCenter();
-      var items = cfg.items(center);
+      offlineState.running = true; // auch während der Vorbereitung sperren
+      Promise.resolve(cfg.items(center)).then(function (items) {
       var estMB = Math.round(cfg.estimateBytes(items) / 1048576);
       var ok = window.confirm(
         cfg.label + ' für ' + areaText(cfg.sizeM) + ' um die aktuelle Kartenmitte offline speichern?\n\n' +
         items.length.toLocaleString('de-DE') + ' Dateien (' + cfg.zoomText +
         '), geschätzt ca. ' + estMB + ' MB. Am besten im WLAN laden. ' +
         'Bereits Vorhandenes wird übersprungen; ein früheres ' + cfg.label + '-Gebiet wird danach ersetzt.');
-      if (!ok) return;
+      if (!ok) { offlineState.running = false; return; }
 
-      offlineState.running = true;
       offlineState.cancel = false;
       offlineState.kind = kind;
       el[cfg.downloadId].disabled = true;
@@ -1626,7 +1744,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
             });
           }
           var workers = [];
-          for (var i = 0; i < 5; i++) workers.push(worker());
+          for (var i = 0; i < (cfg.parallel || 5); i++) workers.push(worker());
           return Promise.all(workers).then(function () {
             var cancelled = offlineState.cancel;
             var prune = Promise.resolve();
@@ -1659,6 +1777,10 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
         el['btn-offline-cancel'].hidden = true;
         showMessage('Das Offline-Gebiet konnte nicht gespeichert werden (lokaler Speicher nicht verfügbar oder voll).', 10000);
       });
+      }).catch(function () {
+        offlineState.running = false;
+        showMessage('Download konnte nicht vorbereitet werden (Netz nötig?). Bitte online erneut versuchen.', 8000);
+      });
     }
 
     el['btn-offline'].addEventListener('click', function () {
@@ -1674,6 +1796,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
     });
     el['btn-offline-download'].addEventListener('click', function () { downloadOfflineArea('dtk25'); });
     el['btn-offline-vector-download'].addEventListener('click', function () { downloadOfflineArea('webvektor'); });
+    el['btn-offline-osm-download'].addEventListener('click', function () { downloadOfflineArea('osmo'); });
     el['btn-offline-cancel'].addEventListener('click', function () { offlineState.cancel = true; });
     Object.keys(OFFLINE_KINDS).forEach(function (kind) {
       var cfg = OFFLINE_KINDS[kind];

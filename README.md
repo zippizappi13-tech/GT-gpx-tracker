@@ -15,7 +15,10 @@ einfach die Dateien ausliefern, z. B. über GitHub Pages.
   - Webkarte Vektor Bayern – Vector Tiles, Style
     `https://vtod1.bayernwolke.de/styles/by_style_standard.json`
     (MapLibre GL in Leaflet eingebettet)
-  - OpenStreetMap als Fallback außerhalb Bayerns
+  - ⬇ OSM (downloadbar) – OSM-Daten als Vector Tiles von
+    OpenFreeMap (Style `https://tiles.openfreemap.org/styles/liberty`,
+    MapLibre GL), offline speicherbar (siehe unten)
+  - OpenStreetMap als Fallback außerhalb Bayerns (nur online)
 - **Live-GPS** per `navigator.geolocation.watchPosition`
   (hohe Genauigkeit), Positionsmarker mit Genauigkeitskreis und
   Anzeige der GPS-Genauigkeit. Beim ersten GPS-Fix zentriert die
@@ -36,13 +39,13 @@ einfach die Dateien ausliefern, z. B. über GitHub Pages.
 - **Wischvergleich (Map-Swipe):** „↔ Wischvergleich“ zeigt zwei
   Rasterkarten (Standard: DOP20 Farbe links, DTK25 rechts) in einer
   Karte mit ziehbarem senkrechtem Trennbalken; links/rechts oben
-  auswählbar (DOP20 Farbe/Grau, DTK25, OpenStreetMap; die Webkarte
-  Vektor ist hier ausgenommen, weil sich ihr Canvas nicht sauber
-  beschneiden lässt).
+  auswählbar (DOP20 Farbe/Grau, DTK25, OpenStreetMap; die beiden
+  Vektorkarten sind hier ausgenommen, weil sich ihr Canvas nicht
+  sauber beschneiden lässt).
 - **Kartenvergleich:** „▦ Kartenvergleich“ zeigt zwei Karten
   synchronisiert nebeneinander (links/rechts, auch auf dem iPhone
   im Hochformat), jede mit eigener
-  Kartenauswahl (alle fünf Karten). Schwenken/Zoomen bewegt beide;
+  Kartenauswahl (alle sechs Karten). Schwenken/Zoomen bewegt beide;
   GPS-Position und Track sind auf beiden sichtbar.
 - **Kompaktes Bedienpanel:** Standardmäßig eingeklappt, damit die
   Karte den größten Teil des Bildschirms bekommt – sichtbar sind nur
@@ -69,26 +72,28 @@ einfach die Dateien ausliefern, z. B. über GitHub Pages.
 - **Wiederherstellung:** Eine laufende Aufzeichnung wird lokal
   zwischengespeichert und nach Neuladen der Seite (pausiert)
   wiederhergestellt.
-- **Offline-Gebiete (DTK25 + Webkarte Vektor):** Über „Gebiet offline
+- **Offline-Gebiete (DTK25 + Webkarte Vektor + ⬇ OSM):** Über „Gebiet offline
   speichern“ lassen sich Gebiete um die aktuelle Kartenmitte
   in die IndexedDB des Browsers laden – DTK25 10 × 10 km, Zoom 12–17
   (ca. 3.300 Kacheln, grob 100 MB) und Webkarte Vektor 20 × 20 km,
   Zoom 10–15 inkl. Style, Sprites und Glyphen (ca. 1.130 Dateien,
   grob 100 MB; ältere 10×10-Vektor-Pakete werden beim erneuten
-  Speichern nur ergänzt, nicht gelöscht) –
+  Speichern nur ergänzt, nicht gelöscht) und ⬇ OSM (downloadbar)
+  20 × 20 km, Zoom 10–14 inkl. Style, Sprites und Glyphen
+  (ca. 260 Dateien, grob 20 MB) –
   mit Fortschrittsanzeige, Abbrechen und Nachladen nur der fehlenden
-  Dateien. Beide Karten lesen danach zuerst aus dem lokalen Speicher
-  (DTK25 als Cache-first-Ebene, Vektor über ein eigenes
+  Dateien. Alle drei Karten lesen danach zuerst aus dem lokalen Speicher
+  (DTK25 als Cache-first-Ebene, Vektor und OSM über ein eigenes
   MapLibre-Protokoll) und fallen sonst aufs Netz zurück. Je Karte
   wird ein Gebiet gehalten; erneutes Speichern an anderer Stelle
   ersetzt es nach erfolgreichem Download. Löschen geht im selben
   Panel, getrennt je Karte. Die gespeicherte Fläche wird als
   gestrichelter Rahmen mit Beschriftung („DTK offline“ orange,
-  „Vektor offline“ blau) auf der Karte angezeigt – auch im
+  „Vektor offline“ blau, „OSM offline“ grün) auf der Karte angezeigt – auch im
   Kartenvergleich auf beiden Hälften; im Offline-Panel abschaltbar
   („Gebietsrahmen auf der Karte anzeigen“, Standard an). Nach einem
   Neuladen ohne Netz (Flugmodus) sind die Pakete automatisch wieder
-  da: einfach oben DTK25 bzw. Webkarte Vektor wählen.
+  da: einfach oben DTK25, Webkarte Vektor bzw. ⬇ OSM (downloadbar) wählen.
 - **Zeichnen + KML:** Über „✏ Zeichnen“ Linie, Fläche oder Punkt per
   Tipp auf die Karte setzen (mit Vorschau, Länge/Fläche und
   „Punkt zurück“), dann im Formular Name, **Kategorie** (z. B.
@@ -170,6 +175,13 @@ Ortungsdienste).
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de).
   Die Attribution wird in der Karte sichtbar angezeigt.
 - OpenStreetMap: © OpenStreetMap-Mitwirkende,
-  [ODbL](https://www.openstreetmap.org/copyright).
+  [ODbL](https://www.openstreetmap.org/copyright). Die normalen
+  OSM-Rasterkacheln werden nur online angezeigt (die OSM-Server
+  verbieten Bulk-Download/Offline).
+- ⬇ OSM (downloadbar): OpenFreeMap © OpenMapTiles Data from
+  OpenStreetMap. OpenFreeMap erlaubt Offline-Downloads bis
+  3.000 Kacheln und 50 MB pro Download bei max. 4 parallelen
+  Requests; das 20×20-km-Paket bleibt mit ca. 260 Dateien und
+  grob 20 MB deutlich darunter.
 - Leaflet (BSD-2-Clause) und MapLibre GL JS (BSD-3-Clause) werden
   per CDN eingebunden.
