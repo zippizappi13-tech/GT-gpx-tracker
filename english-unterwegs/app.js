@@ -71,6 +71,41 @@ function motivationOfDay() {
 }
 
 /* ---------- Sprache ---------- */
+/* Natürliche Stimme: MP3 je Satz, themenweise in audio/<thema>.js (Base64),
+   wird beim ersten Anhören geladen und danach vom Service Worker gecacht.
+   Fallback: Browser-Stimme (speechSynthesis). */
+const audioLoads = {};
+let currentAudio = null;
+function loadTopicAudio(topicId) {
+  if (window.__ENG_AUDIO && Object.keys(window.__ENG_AUDIO).some(k => k.startsWith(topicId + "-"))) {
+    return Promise.resolve(true);
+  }
+  if (!audioLoads[topicId]) {
+    audioLoads[topicId] = new Promise(resolve => {
+      const sc = document.createElement("script");
+      sc.src = "audio/" + topicId + ".js";
+      sc.onload = () => resolve(true);
+      sc.onerror = () => { delete audioLoads[topicId]; resolve(false); };
+      document.head.appendChild(sc);
+    });
+  }
+  return audioLoads[topicId];
+}
+function speakSentence(sentence, slow) {
+  loadTopicAudio(sentence.topicId).then(ok => {
+    const src = ok && window.__ENG_AUDIO && window.__ENG_AUDIO[sentence.id];
+    if (!src) { speak(sentence.en, slow); return; }
+    try {
+      if (currentAudio) { currentAudio.pause(); }
+      if ("speechSynthesis" in window) speechSynthesis.cancel();
+      currentAudio = new Audio(src);
+      currentAudio.playbackRate = slow ? 0.72 : 1;
+      if ("preservesPitch" in currentAudio) currentAudio.preservesPitch = true;
+      const p = currentAudio.play();
+      if (p && p.catch) p.catch(() => speak(sentence.en, slow));
+    } catch (e) { speak(sentence.en, slow); }
+  });
+}
 function speak(text, slow) {
   try {
     const u = new SpeechSynthesisUtterance(text.replace(/…/g, ""));
@@ -85,7 +120,7 @@ function speak(text, slow) {
 if ("speechSynthesis" in window) speechSynthesis.getVoices();
 
 function listen(sentence, slow) {
-  speak(sentence.en, slow);
+  speakSentence(sentence, slow);
   const key = sentence.id + "@" + todayKey();
   if (!state.listened[key]) {
     state.listened[key] = true; save();
@@ -322,9 +357,9 @@ function showQuestion() {
   </div>`;
   document.getElementById("quitTest").addEventListener("click", viewTestChoice);
   if (q.kind === "listen") {
-    document.getElementById("playQ").addEventListener("click", () => speak(q.s.en, false));
-    document.getElementById("playQSlow").addEventListener("click", () => speak(q.s.en, true));
-    speak(q.s.en, false);
+    document.getElementById("playQ").addEventListener("click", () => speakSentence(q.s, false));
+    document.getElementById("playQSlow").addEventListener("click", () => speakSentence(q.s, true));
+    speakSentence(q.s, false);
   }
   app.querySelectorAll("[data-answer]").forEach(b => b.addEventListener("click", () => answer(b, q)));
 }
@@ -354,7 +389,7 @@ function answer(btn, q) {
       <button type="button" class="btn small secondary" id="hearIt">🔊 Satz anhören</button>
     </div>
     <button type="button" class="btn" id="nextQ">${last ? "Zum Ergebnis →" : "Weiter zur nächsten Frage →"}</button>`;
-  document.getElementById("hearIt").addEventListener("click", () => speak(q.s.en, false));
+  document.getElementById("hearIt").addEventListener("click", () => speakSentence(q.s, false));
   document.getElementById("nextQ").addEventListener("click", () => {
     quiz.i++;
     if (quiz.i < quiz.questions.length) showQuestion(); else showResult();
