@@ -189,7 +189,7 @@ body.fullscreen.fs-ui-hidden #wikipedia-status { display: none; }
 #btn-panel-toggle {
   /* Immer sichtbar und antippbar: klebt beim Scrollen am oberen
      Panelrand und liegt über allen anderen Leisten. Kompakt und
-     dezent dunkelgrün, nur „Menü“ und Griff sanft gelb akzentuiert. */
+     dezent dunkelgrün, nur der Text „Menü“ sanft gelb, Rest neutral hell. */
   position: sticky; top: 0; z-index: 20;
   width: 100%; min-height: 40px; padding: 4px 10px; margin-bottom: 4px;
   display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 8px;
@@ -204,7 +204,7 @@ body.fullscreen.fs-ui-hidden #wikipedia-status { display: none; }
 #panel-toggle-label { color: #f4f7f4; }
 #panel-toggle-label .menu-word { color: #e6d488; }
 .panel-grip {
-  width: 36px; height: 4px; border-radius: 999px; background: rgba(230,212,136,.75);
+  width: 36px; height: 4px; border-radius: 999px; background: rgba(244,247,244,.65);
 }
 body.panel-collapsed #secondary-controls,
 body.panel-collapsed #panel .hint { display: none; }
