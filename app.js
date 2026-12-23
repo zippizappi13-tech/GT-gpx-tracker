@@ -1386,11 +1386,57 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       el['panel-toggle-label'].textContent = panelExpanded ? '⌄ Menü' : '⌃ Menü';
     }
     applyPanelExpanded();
+    function collapsePanel() {
+      if (!panelExpanded) return;
+      panelExpanded = false;
+      applyPanelExpanded();
+      try { localStorage.setItem('gpx-panel-expanded', '0'); } catch (e) { /* ignorieren */ }
+    }
+    /* Höhen der festen Leisten live messen und als CSS-Variablen
+       bereitstellen: Die Kopfzeile ist auf dem Handy zweizeilig,
+       die Vergleichsleisten sitzen darunter, das ausgeklappte Panel
+       darf nur bis unter diese Leisten wachsen (max-height im CSS)
+       und der GPS-Knopf sitzt über der echten Panelhöhe. Ohne
+       Messung verdeckte die Vergleichsleiste Kartenauswahl und
+       Menü-Taste und das Panel füllte den ganzen Bildschirm. */
+    function updateChromeVars() {
+      var root = document.documentElement.style;
+      function setVar(name, px) {
+        var value = Math.round(px) + 'px';
+        if (root.getPropertyValue(name) !== value) root.setProperty(name, value);
+      }
+      var topbar = document.getElementById('topbar');
+      var topbarH = topbar && !document.body.classList.contains('fullscreen')
+        ? topbar.getBoundingClientRect().height : 0;
+      if (topbarH > 0) setVar('--topbar-h', topbarH);
+      var chromeTop = topbarH;
+      ['compare-bar', 'swipe-bar', 'draw-bar'].forEach(function (id) {
+        var node = document.getElementById(id);
+        if (!node || node.hidden) return;
+        var r = node.getBoundingClientRect();
+        if (r.height > 0) chromeTop = Math.max(chromeTop, r.bottom);
+      });
+      if (chromeTop > 0) setVar('--chrome-top', chromeTop);
+      var panel = document.getElementById('panel');
+      if (panel) setVar('--panel-h', panel.getBoundingClientRect().height);
+    }
+    updateChromeVars();
+    if (typeof ResizeObserver === 'function') {
+      var chromeObserver = new ResizeObserver(updateChromeVars);
+      ['topbar', 'compare-bar', 'swipe-bar', 'draw-bar', 'panel'].forEach(function (id) {
+        var node = document.getElementById(id);
+        if (node) chromeObserver.observe(node);
+      });
+    }
+    window.addEventListener('resize', updateChromeVars);
+    window.addEventListener('orientationchange', function () {
+      setTimeout(updateChromeVars, 250);
+    });
     el['btn-panel-toggle'].addEventListener('click', function () {
       panelExpanded = !panelExpanded;
       applyPanelExpanded();
       try { localStorage.setItem('gpx-panel-expanded', panelExpanded ? '1' : '0'); } catch (e) { /* ignorieren */ }
-      requestAnimationFrame(function () { refreshMapSize(); recenterIfFollowing(); });
+      requestAnimationFrame(function () { updateChromeVars(); refreshMapSize(); recenterIfFollowing(); });
       setTimeout(recenterIfFollowing, 120);
     });
 
@@ -1496,6 +1542,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
 
     function setSwipe(on) {
       if (on === swipe.active) return;
+      if (on) collapsePanel(); // Karte sichtbar machen
       if (on && compare.active) setCompare(false);
       swipe.active = on;
       document.body.classList.toggle('swipe', on);
@@ -1606,6 +1653,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
 
     function setCompare(on) {
       if (on === compare.active) return;
+      if (on) collapsePanel(); // Karte sichtbar machen
       if (on && swipe.active) setSwipe(false);
       compare.active = on;
       el['btn-compare'].setAttribute('aria-pressed', on ? 'true' : 'false');

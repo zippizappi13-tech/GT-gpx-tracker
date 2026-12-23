@@ -61,8 +61,12 @@ einfach die Dateien ausliefern, z. B. über GitHub Pages.
   den Griff „⌃ Menü“ oben am Panel lassen sich alle weiteren Knöpfe
   (Karte folgt, Touren, Vollbild, Offline, Wisch-/Kartenvergleich,
   Zeichnen, Zeichnungen) und die vollständige Statistik ausklappen;
-  der Zustand wird gemerkt. Die GPS-Zentrierung berücksichtigt die
-  jeweilige Panelhöhe (sichtbare Kartenmitte).
+  der Zustand wird gemerkt. Ausgeklappt ist das Panel höchstens
+  68 % des Bildschirms hoch und scrollt innen, oben bleibt immer
+  Karte sichtbar; die Menü-Taste klebt am Panelkopf und bleibt
+  immer erreichbar. Beim Einschalten von Wisch-/Kartenvergleich
+  klappt das Panel automatisch ein. Die GPS-Zentrierung
+  berücksichtigt die jeweilige Panelhöhe (sichtbare Kartenmitte).
 - **Vollbild:** Nur eine schmale, halbtransparente Leiste unten
   (Distanz, Dauer, Tempo, Status + Aufzeichnungs-Knopf). Nach 4 s
   ohne Berührung blenden sich alle Bedienelemente aus, die Karte ist
