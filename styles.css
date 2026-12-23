@@ -81,7 +81,8 @@ body.fullscreen .compare-bar { top: calc(8px + env(safe-area-inset-top)); right:
 }
 button[aria-pressed="true"]#btn-swipe,
 button[aria-pressed="true"]#btn-compare,
-button[aria-pressed="true"]#btn-draw {
+button[aria-pressed="true"]#btn-draw,
+button[aria-pressed="true"]#btn-wikipedia {
   background: #14532d; border-color: #14532d; color: #fff;
 }
 
@@ -107,6 +108,37 @@ button[aria-pressed="true"]#btn-draw {
   padding: 7px 10px; margin-bottom: 8px;
   font-size: 13.5px; line-height: 1.4;
 }
+/* Statuszeile der Wikipedia-Orte, wie die Meldungszeile dezent hell */
+#wikipedia-status {
+  background: #eef4ee; color: #33473a;
+  border: 1px solid #cfd8cf; border-radius: 10px;
+  padding: 7px 10px; margin-bottom: 8px;
+  font-size: 13.5px; line-height: 1.4;
+}
+body.fullscreen #wikipedia-status {
+  position: fixed; left: 8px; right: 76px;
+  bottom: calc(64px + env(safe-area-inset-bottom)); margin-bottom: 0;
+  background: rgba(238,244,238,.94);
+}
+body.fullscreen.fs-ui-hidden #wikipedia-status { display: none; }
+/* Wikipedia-Marker: weißer Kreis mit schwarzem W */
+.wikipedia-marker-wrap { background: none; border: none; }
+.wikipedia-marker {
+  width: 30px; height: 30px; border-radius: 50%;
+  background: #fff; color: #111; border: 2px solid #111;
+  display: flex; align-items: center; justify-content: center;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 18px; font-weight: 700; line-height: 1;
+  box-shadow: 0 1px 5px rgba(0,0,0,.5);
+}
+.wikipedia-popup { font-size: 14px; line-height: 1.4; color: #14261a; }
+.wikipedia-popup img {
+  display: block; width: 100%; max-height: 140px; object-fit: cover;
+  border-radius: 8px; margin-bottom: 8px;
+}
+.wikipedia-popup p { margin: 5px 0 0; }
+.wikipedia-popup .wikipedia-distance { color: #526152; font-weight: 600; }
+.wikipedia-popup .wikipedia-attr { color: #526152; font-size: 11.5px; }
 .leaflet-container { background: #dfe8dd; }
 /* MapLibre-Vektorebene: Container wird vom Plugin per Transform in der
    Kachelebene positioniert; Canvas muss bündig darin liegen. */

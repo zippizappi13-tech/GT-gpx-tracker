@@ -113,6 +113,18 @@ einfach die Dateien ausliefern, z. B. über GitHub Pages.
   Zeichnungsliste (mit Suche und „Bearbeiten“) und im KML
   (Placemark-Description plus ExtendedData), sodass sie in GIS und
   Google Earth ankommen.
+- **Wikipedia in der Nähe (nur online):** Der Knopf
+  „W Wikipedia in der Nähe“ im Menü blendet W-Marker aller
+  deutschsprachigen Wikipedia-Artikel mit Koordinaten im Umkreis
+  von 5 km um die GPS-Position ein (ohne GPS um die Kartenmitte,
+  mit Hinweis) – in Hauptkarte, Wischvergleich und beiden Hälften
+  des Kartenvergleichs. Antippen zeigt Titel, Kurzbeschreibung,
+  Entfernung, Vorschaubild (falls vorhanden) und einen Link
+  „Artikel öffnen“. Bewegt sich die Position um mehr als 500 m,
+  wird gedrosselt neu geladen; Aus/An lädt von Hand neu. Daten:
+  GeoSearch der Wikipedia-API (`de.wikipedia.org/w/api.php`,
+  `generator=geosearch`, Radius 5.000 m, max. 50 Artikel), kein
+  API-Key. Nur online, nichts davon wird offline gespeichert.
 - **PWA:** `manifest.webmanifest` + Service Worker, der die komplette
   App-Shell inklusive der CDN-Bibliotheken (Leaflet, MapLibre GL)
   cached, damit die App auch im Flugmodus neu geladen werden kann;
@@ -175,6 +187,9 @@ Ortungsdienste).
   Website – deine IP-Adresse und den Kartenausschnitt.
 - Die Bibliotheken Leaflet und MapLibre GL werden von einem CDN
   (unpkg.com) geladen.
+- Nur wenn „Wikipedia in der Nähe“ eingeschaltet ist, wird die
+  aktuelle Position (bzw. Kartenmitte) an die Wikipedia-API
+  gesendet, um Artikel im Umkreis zu finden.
 
 ## Lizenz- und Attributionshinweise
 
@@ -193,5 +208,8 @@ Ortungsdienste).
   3.000 Kacheln und 50 MB pro Download bei max. 4 parallelen
   Requests; das 20×20-km-Paket bleibt mit ca. 260 Dateien und
   grob 20 MB deutlich darunter.
+- Wikipedia-Orte (nur online): Artikel und Bilder von
+  [Wikipedia](https://de.wikipedia.org), CC BY-SA; die Quelle
+  steht in jedem Marker-Popup.
 - Leaflet (BSD-2-Clause) und MapLibre GL JS (BSD-3-Clause) werden
   per CDN eingebunden.

@@ -397,8 +397,62 @@ function swipeClipRect(nw, se, ratio) {
     Math.round(se.y) + 'px,' + x + 'px)';
 }
 
+/* ----- Wikipedia-Orte in der Nähe -----
+   Deutschsprachige Wikipedia-Artikel mit Koordinaten im Umkreis von
+   5 km (GeoSearch der MediaWiki-API, CORS per origin=*, kein Key).
+   Nur online; neu geladen wird, wenn sich die Position seit dem
+   letzten Laden um mehr als 500 m bewegt hat. */
+var WIKIPEDIA = { radiusM: 5000, limit: 50, reloadDistanceM: 500 };
+
+function wikipediaApiUrl(lat, lng) {
+  return 'https://de.wikipedia.org/w/api.php?action=query&generator=geosearch' +
+    '&ggscoord=' + encodeURIComponent(lat + '|' + lng) +
+    '&ggsradius=' + WIKIPEDIA.radiusM + '&ggslimit=' + WIKIPEDIA.limit +
+    // colimit=max: sonst liefert die API Koordinaten nur für 10 Artikel
+    '&prop=coordinates%7Cdescription%7Cpageimages&colimit=max&piprop=thumbnail&pithumbsize=200' +
+    '&format=json&origin=*';
+}
+
+/* API-Antwort in eine nach Entfernung sortierte Ortsliste wandeln. */
+function parseWikipediaPages(data, origin) {
+  var pages = (data && data.query && data.query.pages) || {};
+  var places = [];
+  Object.keys(pages).forEach(function (key) {
+    var page = pages[key] || {};
+    var coord = page.coordinates && page.coordinates[0];
+    if (!page.title || !coord ||
+        typeof coord.lat !== 'number' || typeof coord.lon !== 'number') return;
+    var place = {
+      title: page.title,
+      description: page.description || '',
+      lat: coord.lat,
+      lng: coord.lon,
+      thumbnail: (page.thumbnail && page.thumbnail.source) || null,
+      url: 'https://de.wikipedia.org/wiki/' +
+        encodeURIComponent(page.title.replace(/ /g, '_')),
+      distanceM: origin ? haversineM(origin, { lat: coord.lat, lng: coord.lon }) : null
+    };
+    places.push(place);
+  });
+  places.sort(function (a, b) { return (a.distanceM || 0) - (b.distanceM || 0); });
+  return places;
+}
+
+function wikipediaDistanceText(distanceM) {
+  if (typeof distanceM !== 'number' || !isFinite(distanceM)) return '';
+  if (distanceM < 1000) return Math.round(distanceM / 10) * 10 + ' m entfernt';
+  return (distanceM / 1000).toLocaleString('de-DE',
+    { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' km entfernt';
+}
+
+/* Neu laden erst ab 500 m Bewegung seit dem letzten Laden. */
+function shouldReloadWikipedia(lastCenter, position) {
+  if (!lastCenter || !position) return true;
+  return haversineM(lastCenter, position) > WIKIPEDIA.reloadDistanceM;
+}
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { haversineM: haversineM, computeStats: computeStats, shouldAcceptPoint: shouldAcceptPoint, buildGpx: buildGpx, escapeXml: escapeXml, tilesForArea: tilesForArea, dtkTileUrl: dtkTileUrl, tileKey: tileKey, offlineAreaBounds: offlineAreaBounds, OFFLINE: OFFLINE, clampRatio: clampRatio, swipeClipRect: swipeClipRect, VECTOR_OFFLINE: VECTOR_OFFLINE, vectorOfflineItems: vectorOfflineItems, vectorKeyForUrl: vectorKeyForUrl, OSM_OFFLINE: OSM_OFFLINE, osmOfflineItems: osmOfflineItems, osmKeyForUrl: osmKeyForUrl, lineLengthM: lineLengthM, polygonAreaM2: polygonAreaM2, buildKml: buildKml, drawingLabelText: drawingLabelText, DRAWING_CATEGORIES: DRAWING_CATEGORIES, visibleCenterOffsetY: visibleCenterOffsetY, DTK25_MIN_DISPLAY_ZOOM: DTK25_MIN_DISPLAY_ZOOM, dtk25TargetZoom: dtk25TargetZoom };
+  module.exports = { haversineM: haversineM, computeStats: computeStats, shouldAcceptPoint: shouldAcceptPoint, buildGpx: buildGpx, escapeXml: escapeXml, tilesForArea: tilesForArea, dtkTileUrl: dtkTileUrl, tileKey: tileKey, offlineAreaBounds: offlineAreaBounds, OFFLINE: OFFLINE, clampRatio: clampRatio, swipeClipRect: swipeClipRect, VECTOR_OFFLINE: VECTOR_OFFLINE, vectorOfflineItems: vectorOfflineItems, vectorKeyForUrl: vectorKeyForUrl, OSM_OFFLINE: OSM_OFFLINE, osmOfflineItems: osmOfflineItems, osmKeyForUrl: osmKeyForUrl, lineLengthM: lineLengthM, polygonAreaM2: polygonAreaM2, buildKml: buildKml, drawingLabelText: drawingLabelText, DRAWING_CATEGORIES: DRAWING_CATEGORIES, visibleCenterOffsetY: visibleCenterOffsetY, DTK25_MIN_DISPLAY_ZOOM: DTK25_MIN_DISPLAY_ZOOM, dtk25TargetZoom: dtk25TargetZoom, WIKIPEDIA: WIKIPEDIA, wikipediaApiUrl: wikipediaApiUrl, parseWikipediaPages: parseWikipediaPages, wikipediaDistanceText: wikipediaDistanceText, shouldReloadWikipedia: shouldReloadWikipedia };
 }
 
 /* ---------- Browser-App ---------- */
@@ -700,6 +754,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
     }
 
     var offlineFrameGroup = L.layerGroup().addTo(map); // Rahmen der Offline-Gebiete
+    var wikipediaGroup = L.layerGroup().addTo(map);    // Wikipedia-Orte in der Nähe
     var trackGroup = L.layerGroup().addTo(map);   // laufende Aufzeichnung
     var viewedGroup = L.layerGroup().addTo(map);  // angesehene gespeicherte Tour
     var segmentLines = [];
@@ -709,7 +764,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
     var posMarker2 = null, accCircle2 = null, segmentLines2 = [];
 
     function bringOverlaysToFront() {
-      [offlineFrameGroup, viewedGroup, trackGroup].forEach(function (g) {
+      [offlineFrameGroup, wikipediaGroup, viewedGroup, trackGroup].forEach(function (g) {
         g.eachLayer(function (l) { if (l.bringToFront) l.bringToFront(); });
       });
       if (accCircle && accCircle.bringToFront) accCircle.bringToFront();
@@ -790,7 +845,8 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
      'drawings-search', 'drawing-labels-toggle', 'drawing-form-panel',
      'drawing-form-title', 'drawing-form-meta', 'drawing-form-name',
      'drawing-form-category', 'drawing-form-note',
-     'btn-drawing-form-save', 'btn-drawing-form-cancel'].forEach(function (id) {
+     'btn-drawing-form-save', 'btn-drawing-form-cancel',
+     'btn-wikipedia', 'wikipedia-status'].forEach(function (id) {
       el[id] = document.getElementById(id);
     });
 
@@ -801,6 +857,132 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       if (ms) msgTimer = setTimeout(function () { el['message'].hidden = true; }, ms);
     }
     function hideMessage() { el['message'].hidden = true; }
+
+    /* ----- Wikipedia-Orte in der Nähe (nur online) -----
+       Knopf im Menü blendet W-Marker aller deutschsprachigen
+       Wikipedia-Artikel mit Koordinaten im Umkreis von 5 km um die
+       GPS-Position ein (ohne GPS um die Kartenmitte, mit Hinweis).
+       Antippen zeigt Titel, Kurzbeschreibung, Entfernung, Bild und
+       Link. Bewegt sich die Position um mehr als 500 m, wird
+       gedrosselt neu geladen; Aus/An lädt von Hand neu. Marker
+       erscheinen auf Hauptkarte (auch im Wischvergleich) und auf
+       beiden Hälften des Kartenvergleichs. */
+    var wikipedia = {
+      active: false, loading: false, center: null, places: [],
+      requestId: 0, lastLoadAt: 0
+    };
+
+    function setWikipediaStatus(text) {
+      el['wikipedia-status'].textContent = text || '';
+      el['wikipedia-status'].hidden = !text;
+    }
+    function updateWikipediaButton() {
+      el['btn-wikipedia'].setAttribute('aria-pressed', wikipedia.active ? 'true' : 'false');
+      el['btn-wikipedia'].textContent = wikipedia.loading
+        ? 'W Wikipedia lädt …'
+        : 'W Wikipedia in der Nähe' + (wikipedia.active ? ': an' : '');
+    }
+    function wikipediaPopupHtml(place) {
+      var html = '<div class="wikipedia-popup">';
+      if (place.thumbnail) {
+        html += '<img src="' + escapeXml(place.thumbnail) + '" alt="" loading="lazy">';
+      }
+      html += '<strong>' + escapeXml(place.title) + '</strong>';
+      if (place.description) html += '<p>' + escapeXml(place.description) + '</p>';
+      var dist = wikipediaDistanceText(place.distanceM);
+      if (dist) html += '<p class="wikipedia-distance">' + escapeXml(dist) + '</p>';
+      html += '<p><a href="' + escapeXml(place.url) +
+        '" target="_blank" rel="noopener">Artikel öffnen</a></p>' +
+        '<p class="wikipedia-attr">Quelle: Wikipedia (CC BY-SA)</p></div>';
+      return html;
+    }
+    function addWikipediaMarkers(group) {
+      group.clearLayers();
+      if (!wikipedia.active) return;
+      var icon = L.divIcon({
+        className: 'wikipedia-marker-wrap',
+        html: '<div class="wikipedia-marker" aria-hidden="true">W</div>',
+        iconSize: [30, 30], iconAnchor: [15, 15], popupAnchor: [0, -16]
+      });
+      wikipedia.places.forEach(function (place) {
+        L.marker([place.lat, place.lng], { icon: icon, title: place.title })
+          .bindPopup(wikipediaPopupHtml(place), { maxWidth: 260 })
+          .addTo(group);
+      });
+    }
+    function renderWikipedia() {
+      addWikipediaMarkers(wikipediaGroup);
+      if (typeof compare !== 'undefined' && compare && compare.wikipediaGroup2) {
+        addWikipediaMarkers(compare.wikipediaGroup2);
+      }
+      bringOverlaysToFront();
+    }
+    function loadWikipedia() {
+      var usedMapCenter = !state.lastPos;
+      var center = state.lastPos
+        ? { lat: state.lastPos.lat, lng: state.lastPos.lng }
+        : { lat: map.getCenter().lat, lng: map.getCenter().lng };
+      var requestId = ++wikipedia.requestId;
+      wikipedia.loading = true;
+      wikipedia.lastLoadAt = Date.now();
+      updateWikipediaButton();
+      setWikipediaStatus('Wikipedia-Orte werden geladen …');
+      fetch(wikipediaApiUrl(center.lat, center.lng))
+        .then(function (res) {
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.json();
+        })
+        .then(function (data) {
+          if (requestId !== wikipedia.requestId || !wikipedia.active) return;
+          wikipedia.center = center;
+          wikipedia.places = parseWikipediaPages(data, center);
+          renderWikipedia();
+          var where = usedMapCenter
+            ? ' um die Kartenmitte (kein GPS – ◎-Knopf für die eigene Position)'
+            : '';
+          setWikipediaStatus(wikipedia.places.length
+            ? wikipedia.places.length + ' Wikipedia-Orte im Umkreis von 5 km' + where +
+              '. Nur online, Quelle: Wikipedia (CC BY-SA).'
+            : 'Keine Wikipedia-Orte im Umkreis von 5 km gefunden' + where + '.');
+        })
+        .catch(function () {
+          if (requestId !== wikipedia.requestId || !wikipedia.active) return;
+          setWikipediaStatus('Wikipedia-Orte konnten nicht geladen werden – bist du online? ' +
+            'Knopf aus- und wieder einschalten versucht es erneut.');
+        })
+        .then(function () {
+          if (requestId !== wikipedia.requestId) return;
+          wikipedia.loading = false;
+          updateWikipediaButton();
+        });
+    }
+    function setWikipedia(on) {
+      wikipedia.active = on;
+      if (!on) {
+        wikipedia.requestId++; // laufende Antwort verwerfen
+        wikipedia.loading = false;
+        wikipedia.places = [];
+        wikipedia.center = null;
+        renderWikipedia();
+        setWikipediaStatus('');
+        updateWikipediaButton();
+        return;
+      }
+      updateWikipediaButton();
+      loadWikipedia();
+    }
+    /* Bei Bewegung um >500 m gedrosselt (höchstens alle 10 s) neu
+       laden; watchPosition meldet laufend, ein übersprungener
+       Versuch wird dadurch kurz danach nachgeholt. */
+    function maybeReloadWikipedia(position) {
+      if (!wikipedia.active || wikipedia.loading) return;
+      if (!shouldReloadWikipedia(wikipedia.center, position)) return;
+      if (Date.now() - wikipedia.lastLoadAt < 10000) return;
+      loadWikipedia();
+    }
+    el['btn-wikipedia'].addEventListener('click', function () {
+      setWikipedia(!wikipedia.active);
+    });
 
     /* ----- GPS-Knopf auf jeder Karte -----
        Runder ◎-Knopf unten rechts in jedem Kartenfenster (Hauptkarte,
@@ -1049,6 +1231,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
         firstFixDone = true;
         centerOnPosition(latlng, 17, true);
       } else if (state.follow) centerOnPosition(latlng, map.getZoom(), true);
+      maybeReloadWikipedia(p);
 
       if (state.status === 'recording') {
         var seg = state.segments[state.segments.length - 1];
@@ -1373,7 +1556,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
     /* ----- Kartenvergleich (zwei synchronisierte Karten) -----
        Zweite Karte unter- bzw. neben der ersten; Schwenken/Zoomen auf
        einer bewegt die andere mit. Position und Track werden gespiegelt. */
-    var compare = { active: false, map2: null, base2: null, trackGroup2: null, frameGroup2: null, syncing: false };
+    var compare = { active: false, map2: null, base2: null, trackGroup2: null, frameGroup2: null, wikipediaGroup2: null, syncing: false };
 
     function ensureMap2() {
       if (compare.map2) return;
@@ -1384,8 +1567,10 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       compare.map2.on('resize', scheduleVectorFix);
       compare.map2.addControl(new GpsControl());
       compare.frameGroup2 = L.layerGroup().addTo(compare.map2);
+      compare.wikipediaGroup2 = L.layerGroup().addTo(compare.map2);
       compare.trackGroup2 = L.layerGroup().addTo(compare.map2);
       renderOfflineFrames(); // Gebietsrahmen auch auf der zweiten Karte
+      renderWikipedia();     // Wikipedia-Orte auch auf der zweiten Karte
       function sync(from, to) {
         from.on('move', function () {
           if (compare.syncing || !compare.active) return;
@@ -1411,6 +1596,9 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       if (compare.frameGroup2) {
         compare.frameGroup2.eachLayer(function (l) { if (l.bringToFront) l.bringToFront(); });
       }
+      if (compare.wikipediaGroup2) {
+        compare.wikipediaGroup2.eachLayer(function (l) { if (l.bringToFront) l.bringToFront(); });
+      }
       if (compare.trackGroup2) {
         compare.trackGroup2.eachLayer(function (l) { if (l.bringToFront) l.bringToFront(); });
       }
@@ -1428,6 +1616,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
         ensureMap2();
         el['compare-1'].value = currentBaseKey;
         setCompareBase2(el['compare-2'].value);
+        renderWikipedia();
         segmentLines2 = drawSegments(compare.trackGroup2, state.segments, '#dc2626');
         if (state.lastPos && !posMarker2) {
           // Marker wird beim nächsten GPS-Fix angelegt; bis dahin zentrieren
