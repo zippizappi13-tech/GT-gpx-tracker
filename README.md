@@ -31,7 +31,7 @@ einfach die Dateien ausliefern, z. B. über GitHub Pages.
   Anzeige der GPS-Genauigkeit. Beim ersten GPS-Fix zentriert die
   Karte einmalig auf die aktuelle Position (Zoom 17). Der runde
   ◎-Knopf unten rechts in jedem Kartenfenster (daumenfreundlich
-  über dem Bedienpanel, im Kartenvergleich auf beiden Hälften,
+  über dem Bedienpanel, im Wisch- und Kartenvergleich nur einmal unten rechts,
   Quellenangabe dafür unten links) schaltet GPS ein und wieder aus: Einschalten
   zentriert auf die Position und schaltet das Folgen an,
   Ausschalten stoppt die Ortung, blendet Marker und

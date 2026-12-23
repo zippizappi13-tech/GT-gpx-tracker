@@ -385,9 +385,10 @@ body.panel-expanded .leaflet-control.gps-control { bottom: calc(var(--panel-h) +
 body.fullscreen .leaflet-control.gps-control {
   bottom: calc(116px + env(safe-area-inset-bottom));
 }
-/* Kartenvergleich: linker Knopf unten rechts in der linken Hälfte,
-   rechter Knopf unten rechts in der rechten Hälfte. */
-body.compare #map .leaflet-control.gps-control { right: calc(50% + 12px); }
+/* Kartenvergleich: nur ein GPS-Knopf unten rechts in der rechten
+   Hälfte (steuert beide Hälften); der linke wird ausgeblendet.
+   Im Wischvergleich gibt es ohnehin nur den einen Knopf rechts. */
+body.compare #map .leaflet-control.gps-control { display: none; }
 body.compare #map2 .leaflet-control.gps-control {
   right: calc(12px + env(safe-area-inset-right));
 }

@@ -987,7 +987,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
 
     /* ----- GPS-Knopf auf jeder Karte -----
        Runder ◎-Knopf unten rechts in jedem Kartenfenster (Hauptkarte,
-       im Wischvergleich einmal, im Kartenvergleich auf beiden Hälften),
+       im Wisch- und Kartenvergleich nur einmal unten rechts),
        daumenfreundlich über dem Bedienpanel bzw. der Vollbild-Leiste.
        Tippen schaltet GPS ein bzw. wieder aus (Toggle): Einschalten
        zentriert auf die Position und schaltet das Folgen an,
