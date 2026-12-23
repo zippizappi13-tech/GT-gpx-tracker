@@ -57,7 +57,9 @@ einfach die Dateien ausliefern, z. B. über GitHub Pages.
   GPS-Position und Track sind auf beiden sichtbar.
 - **Kompaktes Bedienpanel:** Standardmäßig eingeklappt, damit die
   Karte den größten Teil des Bildschirms bekommt – sichtbar sind nur
-  Distanz, Dauer, Tempo, Status und der Aufzeichnungs-Knopf. Über
+  Menü-Zeile und Aufzeichnungs-Knopf; die Aufzeichnungs-Infos
+  (Distanz, Dauer, Tempo, Höhe, Anstieg, GPS-Genauigkeit, Status)
+  erscheinen erst, wenn wirklich aufgenommen wird. Über
   den Griff „⌃ Menü“ oben am Panel lassen sich alle weiteren Knöpfe
   (Karte folgt, Touren, Vollbild, Offline, Wisch-/Kartenvergleich,
   Zeichnen, Zeichnungen) und die vollständige Statistik ausklappen;

@@ -218,6 +218,11 @@ body.fullscreen #btn-panel-toggle { display: none; }
 #stats {
   display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px 10px; margin-bottom: 8px;
 }
+/* Aufzeichnungs-Infos nur, wenn wirklich aufgenommen wird (läuft,
+   pausiert oder wartet aufs Speichern). Ist der Start-Knopf sichtbar,
+   ist die App bereit und die Statistik bleibt weg: nur Menü-Zeile
+   und Start-Knopf, das Panel wird kompakter. */
+body:has(#btn-start:not([hidden])) #stats { display: none; }
 .stat { display: flex; flex-direction: column; min-width: 0; }
 .stat-label { font-size: 11px; text-transform: uppercase; letter-spacing: .4px; color: #5b6b5b; }
 .stat-value { font-size: 17px; font-weight: 650; color: #14261a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
