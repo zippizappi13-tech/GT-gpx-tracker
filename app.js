@@ -757,6 +757,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
     var wikipediaGroup = L.layerGroup().addTo(map);    // Wikipedia-Orte in der Nähe
     var trackGroup = L.layerGroup().addTo(map);   // laufende Aufzeichnung
     var viewedGroup = L.layerGroup().addTo(map);  // angesehene gespeicherte Tour
+    var viewedTrackId = null;
     var segmentLines = [];
     var posMarker = null, accCircle = null;
     var firstFixDone = false;
@@ -1289,6 +1290,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       segmentLines = [];
       trackGroup.clearLayers();
       viewedGroup.clearLayers();
+      viewedTrackId = null;
       setStatus('recording');
       requestWakeLock();
       saveSession();
@@ -1441,7 +1443,9 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
     });
 
     /* ----- Gespeicherte Touren ----- */
+    var toursRenderSeq = 0;
     function viewTrack(track) {
+      viewedTrackId = track.id;
       drawSegments(viewedGroup, track.segments, '#1d4ed8');
       var pts = [];
       track.segments.forEach(function (seg) { seg.forEach(function (p) { pts.push([p.lat, p.lng]); }); });
@@ -1470,7 +1474,9 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
     }
 
     function renderTours() {
+      var seq = ++toursRenderSeq;
       return dbAll('tracks').catch(function () { return []; }).then(function (tracks) {
+        if (seq !== toursRenderSeq) return; // veraltetes Ergebnis nicht anzeigen
         tracks.sort(function (a, b) { return (b.createdAt || '').localeCompare(a.createdAt || ''); });
         el['tours-empty'].hidden = tracks.length > 0;
         el['tours-list'].innerHTML = '';
@@ -1484,7 +1490,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
           var actions = document.createElement('div'); actions.className = 'tour-actions';
           function btn(label, fn) {
             var b = document.createElement('button'); b.type = 'button'; b.textContent = label;
-            b.addEventListener('click', fn); actions.appendChild(b);
+            b.addEventListener('click', fn); actions.appendChild(b); return b;
           }
           btn('Ansehen', function () { el['tours-panel'].hidden = true; viewTrack(track); });
           btn('GPX-Export', function () { exportGpx(track); });
@@ -1494,9 +1500,25 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
             track.name = n.trim();
             dbPut('tracks', track).then(renderTours);
           });
-          btn('Löschen', function () {
+          var deleteBtn = btn('Löschen', function () {
             if (!window.confirm('Tour „' + track.name + '“ wirklich löschen?')) return;
-            dbDel('tracks', track.id).then(renderTours);
+            deleteBtn.disabled = true;
+            dbDel('tracks', track.id).then(function () {
+              // Sofort aus Liste und von der Karte entfernen, dann frisch laden
+              if (viewedTrackId === track.id) {
+                viewedTrackId = null;
+                viewedGroup.clearLayers();
+              }
+              li.remove();
+              if (!el['tours-list'].children.length) el['tours-empty'].hidden = false;
+              return renderTours();
+            }).then(function () {
+              showMessage('Tour „' + track.name + '“ gelöscht.', 4000);
+            }).catch(function () {
+              deleteBtn.disabled = false;
+              showMessage('Tour konnte nicht gelöscht werden.', 5000);
+              renderTours();
+            });
           });
           li.appendChild(name); li.appendChild(meta); li.appendChild(actions);
           el['tours-list'].appendChild(li);
@@ -2304,8 +2326,11 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       } else centerOnPosition(latlngs[0], Math.max(map.getZoom(), 16), true);
     }
 
+    var drawingsRenderSeq = 0;
     function renderDrawings() {
+      var seq = ++drawingsRenderSeq;
       return dbAll('drawings').catch(function () { return []; }).then(function (drawings) {
+        if (seq !== drawingsRenderSeq) return; // veraltetes Ergebnis nicht anzeigen
         drawings.sort(function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); });
         var query = (el['drawings-search'].value || '').trim().toLowerCase();
         var visible = drawings.filter(function (drawing) {
@@ -2349,9 +2374,27 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
           [['Ansehen', function () { el['drawings-panel'].hidden = true; showDrawing(drawing); }],
            ['Bearbeiten', function () { openDrawingForm(drawing, false); }],
            ['KML-Export', function () { exportKml(drawing); }],
-           ['Löschen', function () {
+           ['Löschen', function (ev) {
              if (!window.confirm('Zeichnung „' + drawing.name + '“ wirklich löschen?')) return;
-             dbDel('drawings', drawing.id).then(renderDrawings);
+             var deleteBtn = ev && ev.currentTarget;
+             if (deleteBtn) deleteBtn.disabled = true;
+             dbDel('drawings', drawing.id).then(function () {
+               // Sofort aus Liste und von der Karte entfernen, dann frisch laden
+               if (viewedDrawing && viewedDrawing.id === drawing.id) {
+                 viewedDrawing = null;
+                 viewedDrawingGroup.clearLayers();
+               }
+               if (drawingFormState && drawingFormState.drawing.id === drawing.id) closeDrawingForm();
+               li.remove();
+               if (!el['drawings-list'].children.length) el['drawings-empty'].hidden = false;
+               return renderDrawings();
+             }).then(function () {
+               showMessage('Zeichnung „' + drawing.name + '“ gelöscht.', 4000);
+             }).catch(function () {
+               if (deleteBtn) deleteBtn.disabled = false;
+               showMessage('Zeichnung konnte nicht gelöscht werden.', 5000);
+               renderDrawings();
+             });
            }]].forEach(function (pair) {
             var b = document.createElement('button');
             b.type = 'button';
