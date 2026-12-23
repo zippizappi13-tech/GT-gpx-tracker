@@ -25,8 +25,11 @@ body.compare #map2 { left: 50%; }
 /* Quellenangaben (unten links) über dem Bedienpanel sichtbar halten.
    Direkt über bottom verankert statt über margin, damit die Position
    in jedem Browser eindeutig ist. */
-.leaflet-bottom.leaflet-left { bottom: 152px; margin-bottom: 0; }
-body.panel-expanded .leaflet-bottom.leaflet-left { bottom: calc(var(--panel-h) + 8px); }
+/* Echte, live gemessene Panelhöhe (--panel-h, ResizeObserver in
+   app.js) in jedem Zustand: eingeklappt, ausgeklappt und auch wenn
+   eine Statusmeldung das Panel höher macht. Feste Werte verdeckten
+   Quellenangabe und GPS-Knopf halb. */
+.leaflet-bottom.leaflet-left { bottom: calc(var(--panel-h) + 8px); margin-bottom: 0; }
 body.fullscreen .leaflet-bottom.leaflet-left { bottom: 66px; transition: bottom .35s ease; }
 body.fullscreen.fs-ui-hidden .leaflet-bottom.leaflet-left { bottom: 2px; }
 /* Der GPS-Knopf wird weiter unten direkt fest unten rechts verankert
@@ -377,11 +380,13 @@ body.fullscreen.fs-ui-hidden .gps-control {
 .leaflet-control.gps-control {
   position: fixed; z-index: 1002; pointer-events: auto;
   right: calc(12px + env(safe-area-inset-right));
-  bottom: 190px; /* über dem eingeklappten Bedienpanel */
+  /* Immer über der echten Panelhöhe: --panel-h wird per
+     ResizeObserver live gemessen, also auch eingeklappt mit
+     Statusmeldung, im Vergleich und beim Zeichnen. */
+  bottom: calc(var(--panel-h) + 12px);
   margin: 0;
   border: none !important; box-shadow: none !important;
 }
-body.panel-expanded .leaflet-control.gps-control { bottom: calc(var(--panel-h) + 12px); }
 body.fullscreen .leaflet-control.gps-control {
   bottom: calc(116px + env(safe-area-inset-bottom));
 }
