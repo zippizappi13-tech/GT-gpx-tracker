@@ -220,6 +220,11 @@ body.fullscreen #btn-panel-toggle { display: none; }
 .stat-value { font-size: 17px; font-weight: 650; color: #14261a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 #controls, #secondary-controls { display: flex; gap: 8px; flex-wrap: wrap; }
+/* Im Wisch-/Kartenvergleich keine Aufzeichnungs-Steuerung, solange keine
+   Aufzeichnung läuft (Start-Knopf sichtbar = bereit): mehr Karte.
+   Läuft/pausiert eine Aufzeichnung, bleibt Pause/Beenden erreichbar. */
+body.swipe #controls:has(#btn-start:not([hidden])),
+body.compare #controls:has(#btn-start:not([hidden])) { display: none; }
 #secondary-controls { margin-top: 8px; }
 button {
   min-height: 48px; padding: 10px 16px; font-size: 16px; font-weight: 600;
