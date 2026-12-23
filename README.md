@@ -10,7 +10,11 @@ einfach die Dateien ausliefern, z. B. über GitHub Pages.
 - **Hintergrundkarten** (oben umschaltbar, Standard beim Start:
   ⬇ Webkarte Vektor (downloadbar))
   - DOP20 Farbe (nur online) – WMS `https://geoservices.bayern.de/od/wms/dop/v1/dop20?`, Layer `by_dop20c`
-  - ⬇ DTK25 (downloadbar) – WMS `https://geoservices.bayern.de/od/wms/dtk/v1/dtk25?`, Layer `by_dtk25`
+  - ⬇ DTK25 (downloadbar) – WMS `https://geoservices.bayern.de/od/wms/dtk/v1/dtk25?`, Layer `by_dtk25`.
+    Bei weitem Ausschnitt bleibt die DTK25 leer/weiß, deshalb zoomt
+    die App beim Wechsel auf DTK25 (Hauptkarte, Swipe, Vergleich)
+    unterhalb von Zoom 14 automatisch auf Zoom 14 (GPS-Position bzw.
+    Kartenmitte); ab Zoom 14 bleibt der Ausschnitt unverändert.
   - ⬇ Webkarte Vektor Bayern (downloadbar) – Vector Tiles, Style
     `https://vtod1.bayernwolke.de/styles/by_style_standard.json`
     (MapLibre GL in Leaflet eingebettet)

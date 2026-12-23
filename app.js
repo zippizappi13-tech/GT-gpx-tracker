@@ -357,6 +357,17 @@ function dtkTileUrl(z, x, y) {
     '&WIDTH=256&HEIGHT=256&FORMAT=image/png&TRANSPARENT=false';
 }
 
+/* DTK25 (1:25.000) ist bei weitem Ausschnitt leer/weiß: Der WMS
+   liefert erst ab mittlerem/großem Maßstab ein Kartenbild. Beim
+   Wechsel auf DTK25 deshalb unterhalb von Zoom 14 automatisch auf
+   Zoom 14 gehen; ab Zoom 14 bleibt der Ausschnitt unverändert. */
+var DTK25_MIN_DISPLAY_ZOOM = 14;
+function dtk25TargetZoom(key, currentZoom) {
+  if (key !== 'dtk25') return null;
+  if (typeof currentZoom !== 'number' || !isFinite(currentZoom)) return DTK25_MIN_DISPLAY_ZOOM;
+  return currentZoom < DTK25_MIN_DISPLAY_ZOOM ? DTK25_MIN_DISPLAY_ZOOM : null;
+}
+
 /* ----- Zentrierung auf den sichtbaren Kartenbereich -----
    Die Karte füllt den ganzen Bildschirm, Kopfzeile (oben) und
    Bedienpanel (unten) liegen darüber. Wer auf die geometrische
@@ -387,7 +398,7 @@ function swipeClipRect(nw, se, ratio) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { haversineM: haversineM, computeStats: computeStats, shouldAcceptPoint: shouldAcceptPoint, buildGpx: buildGpx, escapeXml: escapeXml, tilesForArea: tilesForArea, dtkTileUrl: dtkTileUrl, tileKey: tileKey, offlineAreaBounds: offlineAreaBounds, OFFLINE: OFFLINE, clampRatio: clampRatio, swipeClipRect: swipeClipRect, VECTOR_OFFLINE: VECTOR_OFFLINE, vectorOfflineItems: vectorOfflineItems, vectorKeyForUrl: vectorKeyForUrl, OSM_OFFLINE: OSM_OFFLINE, osmOfflineItems: osmOfflineItems, osmKeyForUrl: osmKeyForUrl, lineLengthM: lineLengthM, polygonAreaM2: polygonAreaM2, buildKml: buildKml, drawingLabelText: drawingLabelText, DRAWING_CATEGORIES: DRAWING_CATEGORIES, visibleCenterOffsetY: visibleCenterOffsetY };
+  module.exports = { haversineM: haversineM, computeStats: computeStats, shouldAcceptPoint: shouldAcceptPoint, buildGpx: buildGpx, escapeXml: escapeXml, tilesForArea: tilesForArea, dtkTileUrl: dtkTileUrl, tileKey: tileKey, offlineAreaBounds: offlineAreaBounds, OFFLINE: OFFLINE, clampRatio: clampRatio, swipeClipRect: swipeClipRect, VECTOR_OFFLINE: VECTOR_OFFLINE, vectorOfflineItems: vectorOfflineItems, vectorKeyForUrl: vectorKeyForUrl, OSM_OFFLINE: OSM_OFFLINE, osmOfflineItems: osmOfflineItems, osmKeyForUrl: osmKeyForUrl, lineLengthM: lineLengthM, polygonAreaM2: polygonAreaM2, buildKml: buildKml, drawingLabelText: drawingLabelText, DRAWING_CATEGORIES: DRAWING_CATEGORIES, visibleCenterOffsetY: visibleCenterOffsetY, DTK25_MIN_DISPLAY_ZOOM: DTK25_MIN_DISPLAY_ZOOM, dtk25TargetZoom: dtk25TargetZoom };
 }
 
 /* ---------- Browser-App ---------- */
@@ -643,6 +654,23 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       centerOnPosition([state.lastPos.lat, state.lastPos.lng], map.getZoom(), false);
     }
 
+    /* Beim Wechsel auf DTK25 bei zu kleinem Zoom auf Zoom 14 gehen
+       (siehe dtk25TargetZoom), zentriert auf die GPS-Position, falls
+       vorhanden, sonst auf die aktuelle Kartenmitte. Gilt für Haupt-
+       karte, Swipe und beide Vergleichshälften (Vergleichskarten sind
+       synchronisiert, ein Zoom auf der Hauptkarte bewegt beide).
+       Beim Wegwechseln wird nicht zurückzoomen. */
+    function ensureDtk25Zoom(key) {
+      var target = dtk25TargetZoom(key, map.getZoom());
+      if (target === null) return;
+      ensureMapSize();
+      if (typeof state !== 'undefined' && state && state.lastPos) {
+        centerMapOn(map, [state.lastPos.lat, state.lastPos.lng], target, false);
+      } else {
+        map.setView(map.getCenter(), target, { animate: false });
+      }
+    }
+
     var currentBase = null;
     var currentBaseKey = 'webvektor';
     var basemapSelect = document.getElementById('basemap');
@@ -665,6 +693,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       currentBase = makeBasemapOrOsm(key);
       if (key === 'dtk25') basemaps.dtk25 = currentBase;
       currentBase.addTo(map);
+      ensureDtk25Zoom(key);
       if (compare.active) el['compare-1'].value = key;
       bringOverlaysToFront();
       scheduleVectorFix(); // Vektor-Canvas an aktuelle Kartengröße anpassen
@@ -1277,6 +1306,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       swipe[side] = makeBasemapOrOsm(key);
       if (key === 'dtk25') basemaps.dtk25 = swipe[side];
       swipe[side].addTo(map);
+      ensureDtk25Zoom(key);
       bringOverlaysToFront();
       updateSwipeClip();
     }
@@ -1376,6 +1406,7 @@ if (typeof document !== 'undefined' && typeof L !== 'undefined') {
       compare.base2 = makeBasemapOrOsm(key);
       if (key === 'dtk25') basemaps.dtk25 = compare.base2;
       compare.base2.addTo(compare.map2);
+      ensureDtk25Zoom(key); // synchronisiert: zoomt beide Hälften
       scheduleVectorFix();
       if (compare.frameGroup2) {
         compare.frameGroup2.eachLayer(function (l) { if (l.bringToFront) l.bringToFront(); });
