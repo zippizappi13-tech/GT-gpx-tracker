@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<rect width="512" height="512" fill="#ffffff"/>
+<rect x="36" y="36" width="440" height="440" fill="none" stroke="#16150f" stroke-width="3"/>
+<text x="256" y="356" text-anchor="middle" font-family="Didot, 'Bodoni MT', 'Playfair Display', Georgia, serif" font-size="330" fill="#16150f">L</text>
+<line x1="156" y1="408" x2="356" y2="408" stroke="#16150f" stroke-width="3"/>
+</svg>
