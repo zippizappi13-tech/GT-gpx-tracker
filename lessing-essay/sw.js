@@ -1,4 +1,4 @@
-const CACHE = 'lessing-essay-v2';
+const CACHE = 'lessing-essay-v3';
 const ASSETS = [
   './',
   'index.html',
